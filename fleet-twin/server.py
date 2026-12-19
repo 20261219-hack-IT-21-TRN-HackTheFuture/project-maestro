@@ -21,6 +21,7 @@ MANIFEST = json.dumps(SIM.manifest())
 app = FastAPI()
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.mount("/vendor", StaticFiles(directory=HERE / "web" / "vendor"), name="vendor")
+app.mount("/pitch", StaticFiles(directory=HERE / "web" / "pitch", html=True), name="pitch")  # HTML deck, embeds the twin at /
 
 
 class Cmd(BaseModel):
