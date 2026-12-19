@@ -111,7 +111,7 @@ def ask(c: Cmd):
                 SIM.command("Maestro, check aisle 04")  # schedules the person crossing in front of AMR 01
             else:
                 SIM.trigger_worker()
-            return {"reply": "A person steps into aisle 04. AMR 01 slows, stops, and resumes once they pass. Nobody is woken.", "follow": "rover"}
+            return {"reply": "A person steps into aisle 04. AMR 01 slows, stops, and resumes once they pass. Nobody is woken.", "cam": "cross"}
         if has("hand", "mano"):  # scenario 3
             brief = has("brief", "quick", "breve", "veloce")
             SIM.hand(1.0 if brief else 7.0)
