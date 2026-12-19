@@ -32,6 +32,11 @@ class Cmd(BaseModel):
 
 @app.get("/")
 def index():
+    return FileResponse(HERE / "web" / "v2.html")
+
+
+@app.get("/v1")
+def index_v1():  # previous layout, kept as a fallback
     return FileResponse(HERE / "web" / "index.html")
 
 

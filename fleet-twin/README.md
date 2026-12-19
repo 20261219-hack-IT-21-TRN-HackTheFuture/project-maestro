@@ -23,7 +23,14 @@ python test_maestro.py              # 9 headless scenario tests
 python night.py                     # night-shift statistics as JSON
 ```
 
-The page works offline: three.js is vendored in `web/vendor`.
+The page works offline: three.js is vendored in `web/vendor`. The previous layout stays at `/v1`.
+
+**On the page:** three numbered buttons run the pitch scenarios. Each one moves the camera there.
+1. *Person in the aisle*
+2. *Cable blocks the drone*
+3. *Hand near the cobot*
+
+The command bar takes typed or spoken commands. Voice needs Chrome or Edge. A typed command gets a text reply; a spoken one also gets a spoken reply. Examples: "check aisle four", "status", "approve", "decline", "morning brief", "lidar fault", "reset". Italian keywords work too.
 
 ## What the demo shows
 
