@@ -4,6 +4,9 @@
 |---|---|
 | **Claude Code** (Anthropic, model Claude Opus 5.5) | Writing the code of the fleet twin: the MuJoCo scene, simulation and controllers, server, browser console, night-shift simulation and tests. Also this documentation and the 30-second pitch video (motion graphics rendered with Pillow and ffmpeg). |
 | **Microsoft Edge neural text-to-speech** (`edge-tts`, voice `en-US-AndrewNeural`) | The voice-over of the pitch video. |
+| **ElevenLabs** (`eleven_flash_v2_5`) | Maestro's spoken replies in the twin console, when a key is set. |
+| **Google MediaPipe** `HandLandmarker` | Hand detection in `cobot-vision-safety/`, on the laptop CPU. |
+| **Gemini (Antigravity), Claude, Codex** | Architecture, regulatory research and code scaffolding of `cobot-vision-safety/`, as listed in its README. |
 
 What the team did:
 - Defined the concept, the Track 6 problem framing and the business case.

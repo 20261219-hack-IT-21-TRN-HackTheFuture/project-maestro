@@ -26,7 +26,9 @@ POSES = {"home": [0, 0.3, 0, -1.6, 0, 1.0, 0],
          "place_up": [-2.373, 1.234, 0, 0.069, 0, -0.019, 0], "place": [-2.373, 1.237, 0, -0.336, 0, 0.617, 0]}
 CYCLE = ["home", "pick_up", "pick", "pick_up", "place_up", "place", "place_up"]
 SEG_T = 1.3
-HAND_REST, HAND_REACH = np.array([37.15, 2.0, 1.0]), np.array([35.6, 0.28, 1.25])
+HAND_REST, HAND_REACH = np.array([37.13, 1.54, 0.86]), np.array([35.93, 0.72, 0.86])  # reach: palm on the belt, beside the pick tote
+OPERATOR_REST, OPERATOR_REACH = np.array([37.25, 1.3, 0.0]), np.array([36.56, 0.62, 0.0])
+REACH_T = 0.9
 
 
 def _rgba(h):
@@ -48,8 +50,8 @@ class Maestro:
         self.body["cobot"] = nid(B, "cobot_base")
         self.led = {k: nid(mujoco.mjtObj.mjOBJ_GEOM, f"{k}_led") for k in ("rover", "drone", "shuttle")}
         self.site = {"rover": nid(mujoco.mjtObj.mjOBJ_SITE, "rover_lidar"), "drone": nid(mujoco.mjtObj.mjOBJ_SITE, "drone_depth")}
-        self.mocap = {k: m.body_mocapid[self.body[k]] for k in ("worker", "hand")}
-        self.moving = [b for b in range(1, m.nbody) if m.body_weldid[b] != 0]
+        self.mocap = {k: m.body_mocapid[self.body[k]] for k in ("worker", "hand", "operator")}
+        self.moving = [b for b in range(1, m.nbody) if m.body_weldid[b] != 0 or m.body_mocapid[b] >= 0]  # mocap bodies count as welded
         self.worker_delay = worker_delay
         self.telemetry_path = telemetry_path
         self.reset()
@@ -139,7 +141,7 @@ class Maestro:
             return False
         if alert["kind"] == "cobot":
             c = self.robots["cobot"]
-            if approve and self._hand_dist() < COBOT["stop"]:
+            if approve and self._hand_in_stop(self._hand_dist()):
                 self._log("operator", "Resume refused · hand still inside the stop zone")
                 return False
             alert["status"] = "approved" if approve else "declined"
@@ -170,6 +172,11 @@ class Maestro:
     def _hand_dist(self):
         h = self.data.mocap_pos[self.mocap["hand"]]
         return float(min(np.linalg.norm(self.data.xpos[b] - h) for b in self.arm_links))
+
+    def _hand_in_stop(self, dist):
+        """Near the arm, or anywhere over the floor stop zone (the arm may be turned away but will swing back)."""
+        h = self.data.mocap_pos[self.mocap["hand"]]
+        return dist < COBOT["stop"] or math.hypot(h[0] - scene.ARM_BASE[0], h[1] - scene.ARM_BASE[1]) < scene.STOP_R
 
     # ------------------------------------------------------------------ controllers
     @staticmethod
@@ -306,7 +313,7 @@ class Maestro:
         st = c["state"]
         if st == "WAITING_APPROVAL":
             pass  # locked: only the supervisor's visibility check + resume unlocks it
-        elif dist < COBOT["stop"]:
+        elif self._hand_in_stop(dist):
             if st != "STOP":
                 c["hits"] = [h for h in c["hits"] if self.t - h < COBOT["window"]] + [self.t]
                 c["stop_t"], c["clear"] = 0.0, 0.0
@@ -351,15 +358,16 @@ class Maestro:
         rx = self.data.xpos[self.body["rover"]][0]
         dx, dy = max(abs(scene.WORKER_X - rx) - 0.46, 0), max(abs(y) - 0.31, 0)
         self.min_clearance = min(self.min_clearance, math.hypot(dx, dy) - 0.2)
-        p = HAND_REST
+        f = 0.0
         if self.hand_plan:
             t0, hold = self.hand_plan
             k = self.t - t0
-            f = min(k / 0.5, 1.0) if k < 0.5 + hold else max(1.0 - (k - 0.5 - hold) / 0.5, 0.0)
-            if k > 1.0 + hold:
+            f = min(k / REACH_T, 1.0) if k < REACH_T + hold else max(1.0 - (k - REACH_T - hold) / REACH_T, 0.0)
+            if k > 2 * REACH_T + hold:
                 self.hand_plan = None
-            p = HAND_REST + (HAND_REACH - HAND_REST) * f
-        self.data.mocap_pos[self.mocap["hand"]] = p
+        f = f * f * (3 - 2 * f)
+        self.data.mocap_pos[self.mocap["hand"]] = HAND_REST + (HAND_REACH - HAND_REST) * f + [0, 0, 0.5 * f * (1 - f)]  # arcs over the conveyor rail
+        self.data.mocap_pos[self.mocap["operator"]] = OPERATOR_REST + (OPERATOR_REACH - OPERATOR_REST) * f
 
     # ------------------------------------------------------------------ main step
     def tick(self):
@@ -440,4 +448,4 @@ class Maestro:
         static = [[b] + d.xpos[b].round(4).tolist() + d.xquat[b].round(5).tolist() for b in range(m.nbody)]
         names = {b: mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in range(m.nbody)}
         return {"geoms": geoms, "meshes": meshes, "static": static, "moving": self.moving, "names": names,
-                "robot_bodies": {k: self.body[k] for k in ("rover", "drone", "shuttle", "cobot", "worker", "hand")}}
+                "robot_bodies": {k: self.body[k] for k in ("rover", "drone", "shuttle", "cobot", "worker", "hand", "operator")}}

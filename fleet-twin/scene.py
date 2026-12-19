@@ -16,6 +16,7 @@ STATION_X = 18.0
 SHUTTLE_Y = 5.0
 ARM_BASE = (35.4, 0.0, 0.75)
 CONVEYOR_X = 36.0
+STOP_R = 1.0  # floor stop zone around the arm base
 
 
 def _box(pos, size, mat, extra=""):
@@ -93,13 +94,13 @@ def _station():
          _box((cx + 0.34, 0, 0.84), (0.03, 4.5, 0.06), "steel")]
     for y in (-4.0, -1.3, 1.3, 4.0):
         g.append(_box((cx, y, 0.38), (0.3, 0.04, 0.38), "steel"))
-    for y in (-3.2, -1.6, 0.5, 2.4, 3.8):                          # totes on the belt
+    for y in (-3.2, -1.6, 0.32, 2.4, 3.8):                          # totes on the belt
         g.append(_box((cx, y, 0.93), (0.25, 0.3, 0.12), "tote"))
     g += [_box((ARM_BASE[0], 0, ARM_BASE[2] / 2), (0.25, 0.25, ARM_BASE[2] / 2), "pedestal"),
           _box((34.75, -0.6, 0.4), (0.4, 0.3, 0.4), "table"), _box((34.75, -0.6, 0.95), (0.22, 0.2, 0.15), "carton0"),
-          _box((37.6, 1.6, 0.5), (0.5, 0.35, 0.5), "table")]
+          _box((38.2, 1.9, 0.5), (0.5, 0.35, 0.5), "table")]
     g += [f'<geom name="zone_warn" type="cylinder" size="1.7 0.002" pos="{ARM_BASE[0]} 0 0.004" material="zone_warn" {nc}/>',
-          f'<geom name="zone_stop" type="cylinder" size="1.0 0.003" pos="{ARM_BASE[0]} 0 0.006" material="zone_stop" {nc}/>']
+          f'<geom name="zone_stop" type="cylinder" size="{STOP_R} 0.003" pos="{ARM_BASE[0]} 0 0.006" material="zone_stop" {nc}/>']
     return "\n    ".join(g)
 
 
@@ -176,9 +177,9 @@ def _xml():
       <frame name="drone_mount"/>
     </body>
     {_person("worker", WORKER_X, -6.2, 90)}
-    {_person("operator", 37.0, 1.25, 205, right_arm=False)}
-    <body name="hand" mocap="true" pos="36.7 1.05 1.05">
-      <geom name="hand_arm" type="capsule" fromto="0.3 0.15 0.3 0 0 0" size="0.05" material="vest"/>
+    {_person("operator", 37.25, 1.3, 180, right_arm=False)}
+    <body name="hand" mocap="true" pos="37.13 1.54 0.86">
+      <geom name="hand_arm" type="capsule" fromto="0.3 0.1 0.5 0 0 0" size="0.05" material="vest"/>
       <geom name="hand_glove" type="sphere" size="0.06" material="glove"/>
     </body>
     <frame name="arm_mount" pos="{ARM_BASE[0]} {ARM_BASE[1]} {ARM_BASE[2]}"/>

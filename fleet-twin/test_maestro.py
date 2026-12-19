@@ -83,6 +83,24 @@ def test_cobot_persistent_hand_one_alert_and_locked_resume():
     assert s.verify_audit()
 
 
+def test_hand_stops_the_arm_at_every_cycle_phase():
+    for start in range(1, 11):  # the pick-and-place cycle lasts 9.1 s
+        s = run(start + 9, command_at=99, hand=(start, 7.0))
+        assert [a["kind"] for a in s.alerts] == ["cobot"], (start, msgs(s, "cobot_04"))
+
+
+def test_browser_gets_the_people_moving():
+    s = sim.Maestro()
+    s.trigger_worker()
+    s.hand(5.0)
+    before = {p[0]: p[1:4] for p in s.poses()}
+    for _ in range(60):
+        s.tick()
+    after = {p[0]: p[1:4] for p in s.poses()}
+    for k in ("worker", "hand", "operator"):
+        assert before[s.body[k]] != after[s.body[k]], k
+
+
 def test_audit_chain_detects_tampering():
     s = run(3)
     assert s.verify_audit()
