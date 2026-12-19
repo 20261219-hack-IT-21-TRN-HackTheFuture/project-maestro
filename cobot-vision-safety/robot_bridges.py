@@ -132,16 +132,19 @@ class IIQWorksClickBridge(BaseRobotBridge):
         return self.toggle_xy
 
     def _is_sim_actually_running(self) -> Optional[bool]:
-        """Returns True if live button matches RUNNING icon, False if PAUSED, None if no template."""
+        """
+        Returns True if live button matches RUNNING (Pause) icon, False if PAUSED (Play), None if no template.
+        Counts pixels differing by >25 intensity: identical static button has ~0 changed pixels,
+        while Play vs Pause glyph swap flips 30-150+ white glyph pixels cleanly!
+        """
         if not self.toggle_xy or self.running_patch is None:
             return None
         try:
             live = _grab_button_patch(self.toggle_xy)
             if live.shape != self.running_patch.shape:
                 return None
-            diff = float(np.mean(np.abs(live - self.running_patch)))
-            # Same icon (still running) -> small diff (< 7.5); toggled icon (Play vs Pause) -> higher diff!
-            return diff < 7.5
+            changed_px = int(np.sum(np.abs(live - self.running_patch) > 25.0))
+            return changed_px < 12
         except Exception:
             return None
 
@@ -175,20 +178,13 @@ class IIQWorksClickBridge(BaseRobotBridge):
                 running = self._is_sim_actually_running()
                 if running is not None:
                     if want_paused and not running:
-                        self.is_paused = True
-                        return  # Already paused! Never click again!
+                        return  # Already paused!
                     if (not want_paused) and running:
-                        self.is_paused = False
-                        return  # Already running! Never click again!
+                        return  # Already running!
                 self._single_click(xy)
-                time.sleep(0.11)
+                time.sleep(0.14)
                 if running is None:
-                    self.is_paused = want_paused
                     return
-            # Sync final ground-truth state after verification
-            final_running = self._is_sim_actually_running()
-            if final_running is not None:
-                self.is_paused = not final_running
 
     def test_click(self) -> str:
         if not self.toggle_xy:
