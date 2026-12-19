@@ -381,7 +381,7 @@ def main():
     last_frame_ids = [-1] * len(cams)
     bg_grays: List[Optional[np.ndarray]] = [None] * len(cams)
     latest_raw_frames: List[Optional[np.ndarray]] = [None] * len(cams)
-    skin_guard = True
+    skin_guard = False
 
     print("\n=== HOTKEYS (click the OpenCV window) ===")
     print("  C : Calibrate iiQWorks.Sim Play/Pause | X : TestClick | S : SyncRun | B : Light-Curtain BG Lock")
