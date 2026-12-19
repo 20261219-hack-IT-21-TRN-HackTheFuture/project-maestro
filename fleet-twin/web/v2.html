@@ -13,7 +13,7 @@
   * { box-sizing:border-box; }
   html, body { height:100%; }
   body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
-         display:grid; grid-template-rows:68px auto minmax(0,1fr); overflow:hidden; }
+         display:grid; grid-template-rows:68px minmax(0,1fr); overflow:hidden; }
   button { font:inherit; color:inherit; }
   .num { font-variant-numeric:tabular-nums; }
   svg { width:18px; height:18px; display:block; }
@@ -57,13 +57,13 @@
   .tag.alert { box-shadow:0 0 0 2px #F97316, 0 2px 8px rgba(15,23,42,.08); }
 
   /* command dock */
-  .dock { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); width:min(760px, calc(100% - 120px)); display:flex; flex-direction:column; gap:10px; }
+  .dock { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); width:min(820px, calc(100% - 120px)); display:flex; flex-direction:column; gap:10px; }
   .reply { background:rgba(15,23,42,.78); color:#fff; backdrop-filter:blur(12px); border-radius:18px; padding:12px 16px; font-size:14px; box-shadow:var(--shadow); }
   .reply .you { color:rgba(255,255,255,.6); font-size:12.5px; margin-bottom:4px; }
   .reply b { font-weight:600; margin-right:8px; color:#AFC4FF; }
   .scen { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-  .scen button { display:grid; grid-template-columns:30px 1fr; gap:0 10px; align-items:center; text-align:left; border:0; background:rgba(255,255,255,.92);
-                 backdrop-filter:blur(8px); border-radius:16px; padding:10px 12px; cursor:pointer; box-shadow:0 1px 3px rgba(15,23,42,.06), 0 8px 20px rgba(15,23,42,.06); }
+  .scen button { display:grid; grid-template-columns:34px 1fr; gap:0 12px; align-items:center; text-align:left; border:0; background:rgba(255,255,255,.94);
+                 backdrop-filter:blur(8px); border-radius:18px; padding:14px 16px; cursor:pointer; box-shadow:0 1px 3px rgba(15,23,42,.06), 0 8px 20px rgba(15,23,42,.06); }
   .scen button b { grid-row:1 / 3; width:30px; height:30px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; font-size:13px; font-weight:600; }
   .scen button span { font-size:13.5px; font-weight:500; color:var(--ink); }
   .scen button small { font-size:12px; color:var(--ink-3); }
@@ -77,7 +77,15 @@
   .send { background:var(--ink); color:#fff; }
 
   /* right column */
-  .side { display:flex; flex-direction:column; gap:14px; overflow:auto; min-height:0; padding-bottom:4px; }
+  .side { display:flex; flex-direction:column; gap:14px; min-height:0; }
+  .chat { flex:1; display:flex; flex-direction:column; min-height:0; }
+  #msgs { flex:1; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:2px 0 12px; min-height:0; }
+  .msg { max-width:90%; padding:9px 13px; border-radius:16px; font-size:13.5px; line-height:1.4; }
+  .msg.me { background:var(--soft); color:var(--ink); border-bottom-left-radius:6px; align-self:flex-start; }
+  .msg.you { background:var(--ink); color:#fff; border-bottom-right-radius:6px; align-self:flex-end; }
+  .msg.wide { max-width:100%; width:100%; }
+  .msg .who { display:block; font-size:11px; color:var(--ink-3); margin-bottom:2px; }
+  .chat .bar { box-shadow:none; background:var(--soft); }
   .card { background:var(--card); border:1px solid rgba(255,255,255,.9); border-radius:20px; padding:18px 20px; box-shadow:var(--shadow); }
   .card h2 { margin:0 0 12px; font-size:15px; font-weight:500; display:flex; justify-content:space-between; align-items:center; }
   .status { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500; color:var(--ink-2); background:var(--soft); padding:3px 10px; border-radius:999px; }
@@ -121,7 +129,7 @@
 </head>
 <body>
 <div class="top">
-  <div class="brand"><div class="logo">M</div><div><b>MAESTRO</b><small>Night shift control</small></div></div>
+  <div class="brand"><div class="logo">M</div><div><b>MAESTRO</b><small>Warehouse Torino · night shift</small></div></div>
   <nav class="nav" id="cams">
     <button data-cam="overview" class="on">Overview</button><button data-cam="aisle">Aisle 04</button>
     <button data-cam="drone">Drone</button><button data-cam="cobot">Cobot cell</button>
@@ -132,13 +140,6 @@
   </div>
 </div>
 
-<div class="head">
-  <div><h1>Warehouse Torino</h1><div class="sub">Night shift · 4 robots · 1 supervisor asleep</div></div>
-  <div class="kpi"><b class="num" id="clock">00:00</b><span>Shift time</span></div>
-  <div class="kpi"><b class="num" id="clear">—</b><span>Closest approach to a person</span></div>
-  <div class="kpi"><b class="num" id="missed">0</b><span>Missed control deadlines</span></div>
-  <div class="kpi"><b>600<small>Hz</small></b><span>MuJoCo physics</span></div>
-</div>
 
 <main>
   <section class="view" id="view">
@@ -149,30 +150,25 @@
       <button class="round" id="fs" title="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
     </div>
     <div class="dock">
-      <div class="reply" id="reply" hidden><div class="you" id="you"></div><div><b>Maestro</b><span id="rtext"></span></div></div>
       <div class="scen" id="scen">
         <button data-say="Person in the aisle"><b>1</b><span>Person in the aisle</span><small>Robot yields on its own</small></button>
         <button data-say="Cable blocks the drone"><b>2</b><span>Cable blocks the drone</span><small>One alert for you</small></button>
         <button data-say="Hand near the cobot"><b>3</b><span>Hand near the cobot</span><small>Stops without contact</small></button>
       </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card"><h2>Needs you <span class="status" id="needst"><i style="background:#16A34A"></i>All clear</span></h2>
+      <div id="alerts"></div><div class="muted" style="margin-top:12px" id="averified">Audit ledger</div></div>
+    <div class="card chat"><h2>Talk to Maestro <button class="ghost" id="briefBtn">Morning brief</button></h2>
+      <div id="msgs"><div class="msg me"><span class="who">Maestro</span>I watch the night shift and wake you only when a decision is needed. Press a scenario, or ask me.</div></div>
       <form class="bar" id="bar">
         <button type="button" class="mic" id="mic" title="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <input id="cmd" placeholder="Ask Maestro: type, or press the mic and speak" autocomplete="off" aria-label="Command">
         <button type="submit" class="send" title="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
     </div>
-  </section>
-
-  <aside class="side">
-    <div class="card"><h2>Needs you <span class="status" id="needst"><i style="background:#16A34A"></i>All clear</span></h2>
-      <div id="alerts"></div></div>
-    <div class="card"><h2>Fleet <span class="muted">click to follow</span></h2><div id="fleet"></div></div>
-    <div class="duo">
-      <div class="card"><h2>Handled</h2><div class="big num" id="handled">0</div><div class="muted" style="margin-top:6px">events, nobody woken</div></div>
-      <div class="card"><h2>Audit ledger</h2><div class="big num" id="aentries">0</div><div class="muted" style="margin-top:6px" id="averified">SHA-256 chain</div></div>
-    </div>
-    <div class="card"><h2>Morning brief <button class="ghost" id="night">Generate</button></h2><div id="brief" class="muted">What the supervisor reads at 06:00, from 200 simulated nights.</div></div>
-    <div class="card"><details><summary>Event log <small id="last">—</small></summary><div id="log"></div></details></div>
   </aside>
 </main>
 
@@ -311,11 +307,16 @@ function place(d, x, y, z) {
 
 // ------------------------------------------------------------------ cameras
 const CAMS = {overview:[[65, -50, 44], [17, 2, 0]], aisle:[[-2.8, 0.3, 3.0], [12, 0, 0.8]], drone:[[11.6, 1.4, 3.6], [18, -1.0, 2.5]],
-              cobot:[[31.9, -4.3, 3.1], [35.6, 0.5, 1.0]], top:[[17.5, 0.01, 88], [17.5, 0, 0]]};
-let camAnim = null;
+              cobot:[[33.0, -2.9, 2.5], [35.7, 0.7, 1.15]], top:[[17.5, 0.01, 88], [17.5, 0, 0]]};
+let camAnim = null, follow = null;
+const FOLLOW = {rover:[[-4.5, 1.3, 2.8], [4.0, -0.4, 0.7]], drone:[[-4.2, 2.5, 0.9], [3.0, 0.4, -0.5]]};  // offsets from the robot
+const fp = new THREE.Vector3(), ft = new THREE.Vector3();
+controls.addEventListener('start', () => { follow = null; });
 function goCam(name) {
+  follow = null;
   const [p, t] = CAMS[name];
-  camAnim = {p0:camera.position.clone(), t0:controls.target.clone(), p1:new THREE.Vector3(...p), t1:new THREE.Vector3(...t), s:performance.now()};
+  camAnim = {p0:camera.position.clone(), t0:controls.target.clone(), p1:new THREE.Vector3(...p), t1:new THREE.Vector3(...t), s:performance.now(),
+             f0:camera.fov, f1:name === 'overview' || name === 'top' ? 26 : 42};
   document.querySelectorAll('#cams button').forEach(b => b.classList.toggle('on', b.dataset.cam === name));
 }
 function dolly(k) {
@@ -368,13 +369,6 @@ function drawTags() {
 }
 
 function drawPanels() {
-  $('fleet').innerHTML = S.robots.map(r => {
-    const [n, sub, ix] = NAMES[r.key];
-    const live = r.key === 'cobot' ? `${S.picks} picks` : `${Math.abs(r.speed).toFixed(1)} m/s`;
-    return `<div class="robot" data-k="${r.key}"><div class="ix">${ix}</div><div><div class="n">${n}</div><div class="d">${sub} · ${live}</div></div>
-            <span class="status">${dot(r.color)}${lab(r.state)}</span></div>`;
-  }).join('');
-  document.querySelectorAll('.robot').forEach(el => el.onclick = () => goCam({rover:'aisle', drone:'drone', shuttle:'overview', cobot:'cobot'}[el.dataset.k]));
   const open = S.alerts.filter(a => a.status === 'open'), done = S.alerts.filter(a => a.status !== 'open');
   $('needst').innerHTML = open.length ? `${dot('#F97316')}${open.length} decision${open.length > 1 ? 's' : ''}` : `${dot('#16A34A')}All clear`;
   const ah = (open.length ? open.map(a => `
@@ -388,73 +382,80 @@ function drawPanels() {
     $('alerts').innerHTML = ah; $('alerts')._h = ah;
     document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => post('/api/decision', {alert_id:+b.dataset.a, approve:b.dataset.ok === '1'}));
   }
-  $('handled').textContent = S.handled;
-  $('aentries').textContent = S.audit.entries;
-  $('averified').innerHTML = S.audit.verified ? '<span class="ok">✓</span> SHA-256 chain verified' : '<span style="color:#B42318">Chain broken</span>';
-  const html = S.events.slice().reverse().map(e => `<div><span class="w num">${e.t.toFixed(1)}</span><span class="w">${e.robot}</span><span>${e.msg}</span></div>`).join('');
-  if (html !== $('log')._h) { $('log').innerHTML = html; $('log')._h = html; }
-  const le = S.events[S.events.length - 1]; $('last').textContent = le ? le.msg.slice(0, 44) + (le.msg.length > 44 ? '…' : '') : '—';
-  const t = S.simulation_time; $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  $('missed').textContent = S.perf.missed_deadlines;
-  $('clear').innerHTML = S.min_worker_clearance == null ? '—' : `${(+S.min_worker_clearance).toFixed(1)}<small>m</small>`;
+  $('averified').innerHTML = S.audit.verified ? `Audit ledger · ${S.audit.entries} entries · <span class="ok">✓ SHA-256 chain verified</span>` : '<span style="color:#B42318">Chain broken</span>';
   $('live').classList.toggle('paused', S.paused); $('live').lastChild.textContent = S.paused ? 'Paused' : 'Live';
 }
 
 // ------------------------------------------------------------------ morning brief
 async function runBrief() {
-  $('brief').innerHTML = 'Simulating 200 nights…';
+
   const n = await (await fetch('/api/night')).json(), i = n.interruptions_per_shift, t = n.tonight, max = i.naive_every_sighting;
   const bar = (l, v, me) => `<div class="b ${me ? 'me' : ''}"><span>${l}</span><div class="track"><div class="fill" style="width:${Math.max(1.5, 100 * v / max)}%"></div></div><b class="num">${v}</b></div>`;
-  $('brief').className = '';
-  $('brief').innerHTML = `
+  addMsg('me', `
     <div class="brief num">${t.brief}</div>
     ${t.needs_you_items.length ? `<div class="sec">Needs you</div><ul>${t.needs_you_items.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
     <div class="sec">Handled on their own <span class="muted">· ${t.people_yielded_to} people yielded to</span></div>
     <ul>${t.handled_items.map(x => `<li>${x}</li>`).join('') || '<li>none</li>'}</ul>
     <div class="sec">Interruptions per shift <span class="muted">· ${n.nights} nights</span></div>
     <div class="bars">${bar('Wake on every sighting', i.naive_every_sighting)}${bar('Hazards, no grouping', i.naive_hazards_no_grouping)}${bar('MAESTRO', i.maestro, true)}</div>
-    <div class="muted">−${n.reduction_vs_naive_pct}% interruptions · ${n.hazards.alerted} of ${n.hazards.real} real hazards alerted · ${n.hazards.missed_never_sensed} missed</div>`;
+    <div class="muted">−${n.reduction_vs_naive_pct}% interruptions · ${n.hazards.alerted} of ${n.hazards.real} real hazards alerted · ${n.hazards.missed_never_sensed} missed</div>`, true);
   return `${t.brief} Interruptions down ${n.reduction_vs_naive_pct} percent.`;
 }
-$('night').onclick = runBrief;
+$('briefBtn').onclick = () => ask('Morning brief', false);
 
 // ------------------------------------------------------------------ one command bar: typed → text reply, spoken → spoken reply
-let hideT;
-function say(you, text, voice) {
-  $('you').textContent = you ? `You: ${you}` : ''; $('rtext').textContent = text; $('reply').hidden = false;
-  clearTimeout(hideT); hideT = setTimeout(() => $('reply').hidden = true, 12000);
-  if (voice && 'speechSynthesis' in window) {
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1.03; speechSynthesis.speak(u);
-  }
+function addMsg(who, html, wide) {
+  const d = document.createElement('div'); d.className = `msg ${who}${wide ? ' wide' : ''}`;
+  d.innerHTML = (who === 'me' ? '<span class="who">Maestro</span>' : '') + html; $('msgs').appendChild(d); $('msgs').scrollTop = 1e6; return d;
+}
+let VOICE;
+async function speak(text) {
+  try {  // ElevenLabs through the server (key stays on the server); browser voice as fallback
+    const r = await post('/api/tts', {text});
+    if (r.status === 200) { await new Audio(URL.createObjectURL(await r.blob())).play(); return; }
+  } catch (e) {}
+  if (!('speechSynthesis' in window)) return;
+  VOICE ||= speechSynthesis.getVoices().find(v => /Natural|Google US English|Neural/.test(v.name) && v.lang.startsWith('en'));
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; if (VOICE) u.voice = VOICE; speechSynthesis.speak(u);
 }
 async function ask(text, voice) {
   text = text.trim(); if (!text) return;
   $('cmd').value = '';
-  say(text, '…', false);
+  addMsg('you', text.replace(/</g, '&lt;'));
   const r = await (await post('/api/ask', {text})).json();
-  if (r.cam) goCam(r.cam);
-  say(text, r.brief ? await runBrief() : r.reply, voice);
+  if (r.follow) { follow = r.follow; camAnim = null; document.querySelectorAll('#cams button').forEach(b => b.classList.remove('on')); }
+  else if (r.cam) goCam(r.cam);
+  const reply = r.brief ? await runBrief() : r.reply;
+  if (!r.brief) addMsg('me', reply);
+  if (voice) speak(reply);
 }
 $('bar').onsubmit = e => { e.preventDefault(); ask($('cmd').value, false); };
 document.querySelectorAll('#scen button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#scen button').forEach(x => x.classList.toggle('on', x === b)); ask(b.dataset.say, false); });
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 $('mic').onclick = () => {
-  if (!SR) { say('', 'Voice input needs Chrome or Edge. You can type instead.', false); return; }
+  if (!SR) { addMsg('me', 'Voice input needs Chrome or Edge. You can type instead.'); return; }
   const rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true;
   rec.onresult = e => { const r = e.results[e.results.length - 1]; $('cmd').value = r[0].transcript; if (r.isFinal) ask(r[0].transcript, true); };
-  rec.onerror = e => say('', `Microphone: ${e.error}. You can type instead.`, false);
+  rec.onerror = e => addMsg('me', `Microphone: ${e.error}. You can type instead.`);
   rec.onend = () => $('mic').classList.remove('on');
   $('mic').classList.add('on'); rec.start();
 };
-$('reset').onclick = () => { post('/api/reset'); $('brief').className = 'muted'; $('brief').textContent = 'What the supervisor reads at 06:00, from 200 simulated nights.'; goCam('overview'); };
+$('reset').onclick = () => { post('/api/reset'); $('msgs').innerHTML = ''; addMsg('me', 'Scenario reset. Press a scenario, or ask me.'); goCam('overview'); };
 
 // ------------------------------------------------------------------ frame loop
 function frame(now) {
   if (camAnim) {
     const k = Math.min((now - camAnim.s) / 1100, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+    if (camAnim.f1) { camera.fov = camAnim.f0 + (camAnim.f1 - camAnim.f0) * e; camera.updateProjectionMatrix(); }
     if (k >= 1) camAnim = null;
+  }
+  if (follow && S && !camAnim) {
+    const p = S.robots.find(r => r.key === follow).position, [o, t] = FOLLOW[follow];
+    fp.set(p[0] + o[0], p[1] + o[1], p[2] + o[2]); ft.set(p[0] + t[0], p[1] + t[1], p[2] + t[2]);
+    camera.position.lerp(fp, .06); controls.target.lerp(ft, .06);
+    if (Math.abs(camera.fov - 42) > .1) { camera.fov += (42 - camera.fov) * .06; camera.updateProjectionMatrix(); }
   }
   controls.update();
   if (S && M && now - lastPanel > 200) { drawPanels(); lastPanel = now; }

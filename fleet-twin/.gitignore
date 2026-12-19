@@ -1,3 +1,5 @@
 __pycache__/
 outputs/telemetry.jsonl
 outputs/*.png
+
+.elevenlabs_key

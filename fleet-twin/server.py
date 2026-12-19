@@ -1,7 +1,7 @@
 """MAESTRO live demo: one web page at http://localhost:8080
 MuJoCo runs the physics and sensors here; the browser draws the warehouse with three.js from MuJoCo's own model.
 python server.py [--port 8080]"""
-import argparse, json, threading, time
+import argparse, json, os, threading, time, urllib.request
 from pathlib import Path
 import uvicorn
 from fastapi import FastAPI
@@ -102,7 +102,7 @@ def ask(c: Cmd):
             if SIM.mission_t0 is not None and any(a["kind"] != "cobot" for a in SIM.alerts):
                 SIM.reset()
             SIM.mission_t0 is None and SIM.command("Maestro, check aisle 04")
-            return {"reply": "Drone 02 flies aisle 04 and finds a cable hanging at 2.6 m. It holds in place and asks you once.", "cam": "drone"}
+            return {"reply": "Drone 02 flies aisle 04 and finds a cable hanging at 2.6 m. It holds in place and asks you once.", "follow": "drone"}
         if has("person", "worker", "someone", "persona", "operaio", "qualcuno"):  # scenario 1
             if SIM.mission_t0 is not None and rover_x > 8.0:  # AMR already past the crossing: replay from the start
                 SIM.reset()
@@ -110,7 +110,7 @@ def ask(c: Cmd):
                 SIM.command("Maestro, check aisle 04")  # schedules the person crossing in front of AMR 01
             else:
                 SIM.trigger_worker()
-            return {"reply": "A person steps into aisle 04. AMR 01 slows, stops, and resumes once they pass. Nobody is woken.", "cam": "aisle"}
+            return {"reply": "A person steps into aisle 04. AMR 01 slows, stops, and resumes once they pass. Nobody is woken.", "follow": "rover"}
         if has("hand", "mano"):  # scenario 3
             brief = has("brief", "quick", "breve", "veloce")
             SIM.hand(1.0 if brief else 7.0)
@@ -134,6 +134,27 @@ def ask(c: Cmd):
         if has("status", "what", "how", "stato", "situazione", "come va", "cosa"):
             return {"reply": _status()}
     return {"reply": "Try: check aisle four, status, approve, decline, or morning brief."}
+
+
+def _xi_key():  # ElevenLabs key: env var or a local file that never goes to git
+    f = HERE / ".elevenlabs_key"
+    return os.environ.get("ELEVENLABS_API_KEY") or (f.read_text().strip() if f.exists() else "")
+
+
+@app.post("/api/tts")
+def tts(c: Cmd):
+    key = _xi_key()
+    if not key:
+        return Response(status_code=204)  # page falls back to the browser voice
+    voice = os.environ.get("ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb")
+    req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128",
+                                 data=json.dumps({"text": c.text[:600], "model_id": "eleven_flash_v2_5"}).encode(),
+                                 headers={"xi-api-key": key, "Content-Type": "application/json", "Accept": "audio/mpeg"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return Response(r.read(), media_type="audio/mpeg")
+    except Exception as e:
+        return Response(f"ElevenLabs error: {e}", status_code=502)
 
 
 @app.post("/api/decision")
