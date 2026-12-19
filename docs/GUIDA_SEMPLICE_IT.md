@@ -82,4 +82,22 @@ Ecco le 7 domande più probabili durante i 2:30 minuti di Q&A e esattamente cosa
 > **Risposta:** *"Ogni evento nel registro di Maestro è collegato al precedente tramite hash **SHA-256** (come una catena crittografica, allineata all'Allegato III §1.1.9 *Protection against corruption*). Se modifichi anche una sola virgola di un evento passato, il nostro pulsante `Verify SHA-256 Chain` rileva all'istante l'esatto numero di sequenza manomesso."*
 
 ### D7: *"Quali modelli AI avete usato?"* *(Domanda obbligatoria da Regolamento §7!)*
-> **Risposta:** *"A runtime usiamo **Google MediaPipe HandLandmarker** (`float16`, in locale su CPU senza dipendenza da internet/cloud per latenza minima). Per lo sviluppo, la ricerca normativa UE e lo scaffolding del codice abbiamo usato **Gemini**, **Claude** e **Codex**."*
+> **Risposta:** *"A runtime usiamo **Google MediaPipe HandLandmarker** (`float16`, in locale su CPU senza dipendenza da internet/cloud per latenza minima) con padding del 42%, fallback a 90° e barriera ottica virtuale ISO 13855 (`[B]`). Per lo sviluppo, la ricerca normativa UE e lo scaffolding del codice abbiamo usato **Gemini**, **Claude** e **Codex**."*
+
+---
+
+## 5. Copione Lampo per il Pitch Finale (4:00 minuti esatti!)
+
+- **0:00–0:40 — Problema & Urgenza UE (32 giorni!):**
+  *"Di notte 100 robot lavorano con 1 solo supervisore. Tra **32 giorni** (20 gennaio 2027) entra in vigore senza proroghe il **Regolamento Macchine UE 2023/1230** (§3.2.4 supervisione umana + §1.1.9/§1.2.1 log anti-manomissione). Oggi o il supervisore affoga nei falsi allarmi, oppure l'integratore rischia la ricertificazione CE (Art. 18)."*
+- **0:40–1:30 — Architettura Maestro (Many Robots, One Human + Double Safety):**
+  *"Maestro orchestra la flotta e aggiunge una **Doppia Sicurezza** sopra qualsiasi robot senza mai toccarne il PLC certificato: Livello 1 = visione locale multi-camera (smartphone/PC) con stop **prima del contatto** + Barriera Ottica virtuale ISO 13855; Livello 2 = sensori di coppia certificati KUKA (`CollMon`) intoccati → **zero Art. 18**."*
+- **1:30–2:50 — DEMO LIVE (Mano → Stop Istantaneo + Dashboard Maestro!):**
+  1. Mostrate il cobot `LBR iisy 6` (`DEMO_FIALETTE`) in movimento.
+  2. **Passaggio breve (2s):** mettete la mano davanti allo smartphone → il robot si blocca all'istante prima del contatto → togliete la mano → dopo 1,5s **riparte da solo** (*Local Safe Recovery*, zero spam al supervisore!).
+  3. **Blocco lungo (6s):** tenete la mano → Maestro **blocca la ripartenza** e manda **1 solo alert raggruppato** sulla Dashboard (`http://127.0.0.1:8000`) → spuntate *EU §3.2.4 Visibility Check* → **`SAFE RESUME`** → cliccate **`Test Forbidden Override`** (blocco rosso!) + **`Verify SHA-256 Chain`**!
+- **2:50–3:35 — Numeri Veri Misurati (`PITCH_METRICS.md`):**
+  *"Nei nostri test reali su KUKA KRC5: **−78,3% di interruzioni al supervisore** (da 23 eventi grezzi a 5 escalation), **70,6% di auto-riprese locali**, **31,7 ms** di latenza in locale su CPU (**3×–5× più veloce** di un umano sul fungo E-Stop, fermando il braccio in ~2 cm a 0,25 m/s), **45/45 log SHA-256 verificati**, e file KRL (`MAESTRO_DEMO_FIALETTE.src/.dat`) già pronti per il deploy sul braccio fisico."*
+- **3:35–4:00 — Business & Dichiarazione AI:**
+  *"B2B SaaS per robot/mese venduto tramite integratori europei che dal 20 gennaio 2027 devono consegnare flotte conformi senza costi di ricertificazione. Modelli AI dichiarati: MediaPipe HandLandmarker in locale; Gemini, Claude e Codex per sviluppo e ricerca."*
+

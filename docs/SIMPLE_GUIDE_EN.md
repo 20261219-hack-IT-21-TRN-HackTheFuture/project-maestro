@@ -78,4 +78,22 @@ We extracted the authentic KRL programs directly from the venue's `KSS_9.4.0_LBR
 > **Answer:** *"Every record in Maestro's ledger is linked to the previous entry via **SHA-256 hash chaining** (aligned with Annex III §1.1.9, protection against corruption). Changing even a single character breaks the chain, and our `Verify SHA-256 Chain` button flags the exact tampered entry immediately."*
 
 ### Q7: *"Which AI models and tools did you use?"* *(Mandatory disclosure per Rules §7!)*
-> **Answer:** *"At runtime we run **Google MediaPipe HandLandmarker** (`float16`, 100% local on CPU via XNNPACK—zero cloud dependency). During development, EU regulatory research, and coding, our team used **Gemini**, **Claude**, and **Codex**."*
+> **Answer:** *"At runtime we run **Google MediaPipe HandLandmarker** (`float16`, 100% local on CPU via XNNPACK—zero cloud dependency) enhanced with 42% edge-padding, 90° fallback, and an ISO 13855 virtual light-curtain (`[B]`). During development, EU regulatory research, and coding, our team used **Gemini**, **Claude**, and **Codex**."*
+
+---
+
+## 5. Ready-to-Speak 4:00-Minute Final Pitch Script
+
+- **0:00–0:40 — Problem & EU 2027 Forcing Function (32 Days!):**
+  *"Tonight, 100 robots run with one human supervisor. In **32 days** (20 Jan 2027), **EU Machinery Regulation 2023/1230** hits with zero grace period—mandating human supervision (§3.2.4) and tamper-proof intervention logs (§1.1.9/§1.2.1). Today, operators drown in false alarms, and touching a robot's safety PLC triggers Article 18 CE recertification."*
+- **0:40–1:30 — Maestro Architecture (Double Safety, Zero Art. 18):**
+  *"Maestro coordinates mixed fleets and adds a **Double-Safety** layer above any CE-marked robot: Layer 1 is local multi-camera vision (laptop + Android smartphone) with contactless pre-stop + an ISO 13855 virtual light-curtain; Layer 2 leaves KUKA's certified 6-axis torque safety (`CollMon`) 100% untouched—zero Art. 18 recertification."*
+- **1:30–2:50 — LIVE DEMO (Hand → Instant Pre-Stop + Maestro Console!):**
+  1. Show the KUKA `LBR iisy 6` (`DEMO_FIALETTE`) running.
+  2. **Brief pass (2s):** Place hand in front of the smartphone → cobot freezes *before* contact → pull hand back → auto-resumes after 1.5s (*Local Safe Recovery*—supervisor never woken!).
+  3. **Persistent block (6s):** Hold hand → auto-resume locks, **one grouped alert** appears on Maestro (`http://127.0.0.1:8000`) → check *EU §3.2.4 Visibility Check* → **`SAFE RESUME`** → click **`Test Forbidden Override`** (blocked!) + **`Verify SHA-256 Chain`**!
+- **2:50–3:35 — Measured Real Metrics (`PITCH_METRICS.md`):**
+  *"Measured on our live KUKA KRC5 controller run: **−78.3% supervisor interruptions** (23 raw events → 5 grouped escalations), **70.6% local auto-recoveries**, **31.7 ms median CPU latency** (**3×–5× faster** than human E-Stop reaction, stopping in ~2 cm at 0.25 m/s), **45/45 SHA-256 verified records**, plus USB-ready KRL (`MAESTRO_DEMO_FIALETTE.src/.dat`) exported directly from the venue robot."*
+- **3:35–4:00 — Business Model & Mandatory AI Disclosure:**
+  *"Per-robot B2B SaaS distributed through European warehouse integrators racing the Jan 20, 2027 cliff. AI disclosure: Google MediaPipe HandLandmarker at runtime; Gemini, Claude, and Codex for development and research."*
+
