@@ -1,0 +1,23 @@
+# Environment & secrets (never commit!)
+.env
+.env.*
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local runtime state & downloaded model weights
+calibration.json
+maestro_audit_log.json
+cobot-vision-safety/models/*.task
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

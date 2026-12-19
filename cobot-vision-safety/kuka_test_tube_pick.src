@@ -1,0 +1,59 @@
+&ACCESS RVP
+&REL 1
+&COMMENT Maestro Test-Tube Pick & Place with External Vision Pre-Stop Interrupt (KSS 9.4.0 / LBR iisy 6 R1300)
+DEF maestro_tube_pick()
+  ; ============================================================================
+  ; KUKA LBR iisy 6 R1300 (KSS 9.4.0 + Zimmer Gripper)
+  ; Double Safety Architecture:
+  ;   Layer 1 (Contactless Vision Pre-Stop): External signal $IN[1] = TRUE
+  ;            (mapped from Maestro PC via OPC UA / Digital Input) pauses motion
+  ;            IMMEDIATELY via KRL Interrupt BEFORE touching the human hand.
+  ;   Layer 2 (Hardware Safety): KUKA certified 6-axis joint torque monitoring
+  ;            remains 100% active & unmodified (zero EU 2023/1230 Art. 18 issue).
+  ; ============================================================================
+
+  GLOBAL INTERRUPT DECL 10 WHEN $IN[1]==TRUE DO maestro_hand_pause()
+  INTERRUPT ON 10
+
+  ; Initialize speed & tool/base (adjust tool/base numbers with KUKA technician!)
+  BAS(#INITMOV, 0)
+  $VEL.CP = 0.25  ; Safe collaborative linear speed (250 mm/s, ISO 10218:2025)
+
+  ; Start from safe Home position
+  PTP XHOME
+
+  LOOP
+    ; 1. Approach test-tube rack (Pick)
+    PTP XP_APPROACH_PICK C_PTP
+    LIN XP_PICK
+
+    ; Close Zimmer gripper (ask technician for exact gripper output/macro!)
+    ; $OUT[1] = TRUE
+    WAIT SEC 0.4
+
+    ; 2. Lift test tube vertically
+    LIN XP_APPROACH_PICK
+
+    ; 3. Move to target laboratory rack (Place)
+    PTP XP_APPROACH_PLACE C_PTP
+    LIN XP_PLACE
+
+    ; Open Zimmer gripper
+    ; $OUT[1] = FALSE
+    WAIT SEC 0.4
+
+    ; 4. Retract safely
+    LIN XP_APPROACH_PLACE
+  ENDLOOP
+
+  INTERRUPT OFF 10
+END
+
+; ------------------------------------------------------------------------------
+; Interrupt routine: freezes arm immediately while human hand is in camera zone
+; ------------------------------------------------------------------------------
+DEF maestro_hand_pause()
+  BRAKE F                  ; Immediate controlled braking along trajectory
+  WAIT FOR ($IN[1]==FALSE) ; Stay stopped until Maestro clears hand + resumes
+  WAIT SEC 1.0             ; Brief safety settle before resuming motion
+END
