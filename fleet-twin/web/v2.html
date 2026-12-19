@@ -179,6 +179,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from '/vendor/OrbitControls.js';
+import * as L from '/js/looks.js';
 
 const $ = id => document.getElementById(id);
 const post = (u, b) => fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b || {})});
@@ -193,7 +194,7 @@ const view = $('view');
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(2, Math.max(1.5, devicePixelRatio)));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .92;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -203,13 +204,14 @@ const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 500);
 camera.up.set(0, 0, 1);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 1.5; controls.maxDistance = 170;
-scene.add(new THREE.HemisphereLight(0xFFFFFF, 0xB4B9C2, 1.7));
-const sun = new THREE.DirectionalLight(0xFFFFFF, 2.1);
+scene.environment = L.hallEnvironment(renderer); scene.environmentIntensity = .62;
+scene.add(new THREE.HemisphereLight(0xFFFFFF, 0xA9AEB6, .45));
+const sun = new THREE.DirectionalLight(0xFFF6EA, 1.6);
 sun.position.set(-8, -32, 48); sun.target.position.set(18, 2, 0); scene.add(sun, sun.target);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, {left:-42, right:42, top:42, bottom:-42, near:1, far:140});
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
-const fill = new THREE.DirectionalLight(0xE4ECFF, 0.6); fill.position.set(60, 30, 30); scene.add(fill);
+const fill = new THREE.DirectionalLight(0xE4ECFF, 0.35); fill.position.set(60, 30, 30); scene.add(fill);
 
 function resize() {
   const w = view.clientWidth, h = view.clientHeight;
@@ -219,8 +221,8 @@ new ResizeObserver(resize).observe(view);
 
 function floorTex() {  // clean sealed concrete: faint joints only, no noise (noise read as grain)
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  g.fillStyle = '#D8DBDF'; g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = 'rgba(140,146,154,.22)'; g.lineWidth = 2;
+  g.fillStyle = '#B4B9BF'; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = 'rgba(96,102,110,.35)'; g.lineWidth = 2;
   for (let k = 0; k <= 512; k += 256) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 512); g.moveTo(0, k); g.lineTo(512, k); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
   return t;
@@ -230,11 +232,12 @@ function floorTex() {  // clean sealed concrete: faint joints only, no noise (no
 const LOOK = {upright:[.45,.45], beam:[.45,.35], deck:[.55,.5], steel:[.35,.7], pedestal:[.5,.4], table:[.5,.5],
               glass:[.15,.4], belt:[.85,0], tote:[.6,0], amr:[.35,.05], amr_dark:[.5,.2], lidar:[.3,.4], forklift:[.45,.15],
               trailer:[.5,.1], cab:[.4,.15], door:[.6,.5], wall:[.9,0], window:[.2,.1], tyre:[.9,0]};
-const RECOLOR = {carton0:0xC9A47E, carton1:0x4F7BE0, carton2:0xDCC4A2};  // kraft cartons + blue bins, calmer than 3 browns
+const SKIN = L.materials(), people = {};
 const geoCache = new Map(), matCache = new Map(), named = {};
 let M, bodies = {};
 function geometry(g) {
-  const key = `${g.type}|${g.size}|${g.mesh}`;
+  const own = g.type === 6 && (L.METRIC.has(g.mat) || L.ATLAS.has(g.mat) || L.ROUNDED.has(g.mat)) ? g.mat : '';
+  const key = `${g.type}|${g.size}|${g.mesh}|${own}`;
   if (geoCache.has(key)) return geoCache.get(key);
   const [a, b, c] = g.size; let geo;
   if (g.type === 0) geo = new THREE.PlaneGeometry(2 * (a || 100), 2 * (b || 100));
@@ -242,7 +245,8 @@ function geometry(g) {
   else if (g.type === 3) { geo = new THREE.CapsuleGeometry(a, 2 * b, 6, 16); geo.rotateX(Math.PI / 2); }
   else if (g.type === 4) { geo = new THREE.SphereGeometry(1, 24, 16); geo.scale(a, b, c); }
   else if (g.type === 5) { geo = new THREE.CylinderGeometry(a, a, 2 * b, 40); geo.rotateX(Math.PI / 2); }
-  else if (g.type === 6) geo = new THREE.BoxGeometry(2 * a, 2 * b, 2 * c);
+  else if (g.type === 6 && L.ROUNDED.has(g.mat)) geo = L.rbox(2 * a, 2 * b, 2 * c, .07, .03);
+  else if (g.type === 6) { geo = new THREE.BoxGeometry(2 * a, 2 * b, 2 * c); if (own) L.boxUV(geo, 2 * a, 2 * b, 2 * c, own); }
   else {
     const m = M.meshes[g.mesh]; geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3)); geo.setIndex(m.f); geo.computeVertexNormals();
@@ -251,13 +255,14 @@ function geometry(g) {
 }
 let floor;
 function material(g) {
+  if (SKIN[g.mat]) return SKIN[g.mat];
   const key = `${g.mat}|${g.rgba}`;
   if (matCache.has(key)) return matCache.get(key);
   const [r, gg, b, a] = g.rgba, robot = /^(cobot_|x2_)/.test(g.mat);
   const [rough, metal] = LOOK[g.mat] || (robot ? [.35, .15] : [.78, 0]);
   const mat = new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(r, gg, b, THREE.SRGBColorSpace), roughness:rough, metalness:metal});
-  if (RECOLOR[g.mat]) { mat.color.set(RECOLOR[g.mat]); if (g.mat === 'carton1') mat.roughness = .5; }
-  if (g.mat === 'slab') { floor ||= floorTex(); mat.map = floor; floor.repeat.set(12, 8); mat.color.set(0xffffff); mat.roughness = .9; }
+  if (g.name === 'ground') mat.color.set(0xD5D9DE);  // outside the hall: fades into the background
+  if (g.mat === 'slab') { floor ||= floorTex(); mat.map = floor; floor.repeat.set(12, 8); mat.color.set(0xffffff); mat.roughness = .55; }
   if (a < 1) { mat.transparent = true; mat.opacity = a; mat.depthWrite = false; }
   matCache.set(key, mat); return mat;
 }
@@ -267,11 +272,16 @@ async function build() {
     const grp = new THREE.Group(); grp.position.set(x, y, z); grp.quaternion.set(qx, qy, qz, qw); scene.add(grp); bodies[b] = grp;
   }
   for (const g of M.geoms) {
+    const owner = M.names[g.body];
+    if (owner === 'worker' || owner === 'operator' || owner === 'hand') continue;  // MuJoCo keeps the simple shapes; looks.js draws the person
+    if (g.mat === 'tote' && owner === 'world') { const b = L.bin(2 * g.size[0], 2 * g.size[1], 2 * g.size[2]); b.position.set(g.pos[0], g.pos[1], g.pos[2] - g.size[2]); bodies[g.body].add(b); continue; }
+    if (g.mat === 'table') { const b = L.bench(2 * g.size[0], 2 * g.size[1], 2 * g.size[2]); b.position.set(...g.pos); bodies[g.body].add(b); continue; }
     const mesh = new THREE.Mesh(geometry(g), material(g));
     mesh.position.set(...g.pos); mesh.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]);
     const flat = g.type === 0 || g.mat === 'slab' || g.size[2] < 0.01 || g.rgba[3] < 1;
     mesh.castShadow = !flat; mesh.receiveShadow = true;
     if (g.name) named[g.name] = mesh;
+    if (owner === 'rover' || owner === 'shuttle') mesh.visible = false;
     bodies[g.body].add(mesh);
   }
   for (const n of ['zone_warn', 'zone_stop', 'rover_led', 'shuttle_led', 'drone_led']) if (named[n]) named[n].material = named[n].material.clone();
@@ -280,8 +290,13 @@ async function build() {
 }
 
 // ------------------------------------------------------------------ overlays: LiDAR, safety zones, alert ring, tags
-let lidarPts, zoneSlow, zoneStop, ring;
+let beacon, lidarPts, zoneSlow, zoneStop, ring;
 function addOverlays() {
+  for (const [k, label] of [['rover', 'AMR 01'], ['shuttle', 'AMR 03']]) bodies[M.robot_bodies[k]].add(L.amr(named[k + '_led'].material, label));
+  people.worker = L.person(); people.operator = L.person({vest:0xF0641E, helmet:0x2F62C8, skin:0xE0AE8C});
+  for (const k in people) bodies[M.robot_bodies[k]].add(people[k]);
+  bodies[+Object.keys(M.names).find(b => M.names[b] === 'cobot_link7')].add(L.gripper());
+  beacon = L.beacon(); beacon.position.set(34.2, -1.35, 0); scene.add(beacon);
   const rb = bodies[M.robot_bodies.rover];
   const zm = (c, o) => new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, depthWrite:false});
   zoneSlow = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 1.8), zm(0xF59E0B, .16)); zoneSlow.position.set(0.4 + 2.5, 0, -0.145);
@@ -290,9 +305,9 @@ function addOverlays() {
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 120), 3));
   lidarPts = new THREE.Points(lg, new THREE.PointsMaterial({color:0x2F62F5, size:0.09}));
   lidarPts.frustumCulled = false; scene.add(lidarPts);
-  ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.035, 8, 48), new THREE.MeshBasicMaterial({color:0xF97316}));
+  ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.014, 10, 64), new THREE.MeshBasicMaterial({color:0xF97316}));
   ring.visible = false; scene.add(ring);
-  personRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 48), new THREE.MeshBasicMaterial({color:0xF97316, transparent:true, opacity:.9, depthWrite:false}));
+  personRing = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.6, 64), new THREE.MeshBasicMaterial({color:0xF97316, transparent:true, opacity:.9, depthWrite:false}));
   personRing.visible = false; scene.add(personRing);
   for (const n of ['cable', 'cable2']) if (named[n]) { named[n].material = new THREE.MeshStandardMaterial({color:0xF97316, emissive:0xF97316, emissiveIntensity:.25, roughness:.5}); }
 }
@@ -311,7 +326,7 @@ function place(d, x, y, z) {
 
 // ------------------------------------------------------------------ cameras
 const CAMS = {overview:[[65, -50, 44], [17, 2, 0]], aisle:[[-2.8, 0.3, 3.0], [12, 0, 0.8]], drone:[[11.6, 1.4, 3.6], [18, -1.0, 2.5]],
-              cobot:[[33.0, -2.9, 2.5], [35.7, 0.7, 1.15]], cross:[[3.2, 1.3, 2.4], [9.4, -0.6, 0.9]], top:[[17.5, 0.01, 88], [17.5, 0, 0]]};
+              cobot:[[34.0, 3.3, 2.35], [35.95, 0.35, 1.05]], cross:[[14.2, 1.45, 2.6], [8.0, -0.55, 0.45]], top:[[17.5, 0.01, 88], [17.5, 0, 0]]};
 let camAnim = null, follow = null;
 const FOLLOW = {rover:[[-4.5, 1.3, 2.8], [4.0, -0.4, 0.7]], drone:[[-4.2, 2.5, 0.9], [3.0, 0.4, -0.5]]};  // offsets from the robot
 const fp = new THREE.Vector3(), ft = new THREE.Vector3();
@@ -353,6 +368,8 @@ function applyPoses() {
   if (named.zone_warn) named.zone_warn.material.opacity = cs === 'SLOW' ? .5 : .2;
   const dr = R.drone; ring.visible = dr.state === 'WAITING_APPROVAL' || dr.state === 'HOLD';
   ring.position.set(dr.position[0], dr.position[1], dr.position[2]); ring.scale.setScalar(1 + .15 * pulse);
+  for (const k in people) { const b = bodies[M.robot_bodies[k]]; people[k].moved(b.position.x, b.position.y, 2 * Math.atan2(b.quaternion.z, b.quaternion.w), S.simulation_time); }
+  beacon.show(cs);
   const inAisle = Math.abs(S.worker[1]) < 2.2;
   personRing.visible = inAisle; personRing.position.set(S.worker[0], S.worker[1], 0.02); personRing.scale.setScalar(1 + .2 * pulse);
   for (const n of ['cable', 'cable2']) if (named[n]) named[n].material.emissiveIntensity = ring.visible ? .4 + .6 * pulse : .25;
@@ -369,7 +386,7 @@ function drawTags() {
   place(tag('worker', inAisle ? `${dot('#F97316')}Person in the aisle` : 'Worker', inAisle ? 'alert' : 'soft'), S.worker[0], S.worker[1], 2.05);
   place(tag('cable', `${dot('#F97316')}Hanging cable · 2.6 m`, dr === 'HOLD' || dr === 'WAITING_APPROVAL' ? 'alert' : 'soft'), 18, 1.4, 3.15);
   const hz = tag('hand', `${dot('#EF4444')}Hand in the stop zone`, 'alert');
-  if (cs === 'STOP' || cs === 'WAITING_APPROVAL') place(hz, 35.6, 0.28, 1.55); else hz.style.display = 'none';
+  if (cs === 'STOP' || cs === 'WAITING_APPROVAL') { const h = bodies[M.robot_bodies.hand].position; place(hz, h.x, h.y, h.z + .95); } else hz.style.display = 'none';
 }
 
 function drawPanels() {
@@ -445,7 +462,10 @@ $('mic').onclick = () => {
 $('reset').onclick = () => { post('/api/reset'); $('msgs').innerHTML = ''; addMsg('me', 'Scenario reset. Press a scenario, or ask me.'); goCam('overview'); };
 
 // ------------------------------------------------------------------ frame loop
+let prev = 0;
 function frame(now) {
+  const dt = Math.min(.1, (now - prev) / 1000); prev = now;
+  if (S && !S.paused) for (const k in people) people[k].animate(dt, k === 'operator' ? bodies[M.robot_bodies.hand].position : null);
   if (camAnim) {
     const k = Math.min((now - camAnim.s) / 1100, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
