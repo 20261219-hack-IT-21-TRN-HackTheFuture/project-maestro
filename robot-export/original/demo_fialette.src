@@ -1,0 +1,121 @@
+&ACCESS RVP
+&REL 45
+&PARAM TemplateName = Module
+&PARAM TemplateProvider = iiQKA.UI
+DEF DEMO_FIALETTE()
+;FOLD INI;%{PE}
+;FOLD BASISTECH INI
+GLOBAL INTERRUPT DECL 3 WHEN $STOPMESS == TRUE DO IR_STOPM()
+INTERRUPT ON 3
+BAS(#INITMOV, 0)
+;ENDFOLD (BASISTECH INI)
+;FOLD USER INI
+;Make your modifications here
+;ENDFOLD (USER INI)
+;ENDFOLD (INI)
+;FOLD SPTP HOME Vel=100 % DEFAULT Tool[1]:Gripper Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=HOME; Kuka.BlendingEnabled=False; Kuka.MoveDataPtpName=DEFAULT; Kuka.VelocityPtp=100; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; IlfCommand=SPTP
+;ENDFOLD
+SET_POSITION_CTRL()
+SPTP XHOME WITH $VEL_AXIS[1] = SVEL_JOINT(100.0), $TOOL = STOOL2(FHOME), $BASE = SBASE(FHOME.BASE_NO), $IPO_MODE = SIPO_MODE(FHOME.IPO_FRAME), $LOAD = SLOAD(FHOME.TOOL_NO), $ACC_AXIS[1] = SACC_JOINT(PDEFAULT), $APO = SAPO_PTP(PDEFAULT), $GEAR_JERK[1] = SGEAR_JERK(PDEFAULT), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0)
+;ENDFOLD
+;FOLD SetState Device:Gripper_01 State:OPEN Wait:0ms Check with Strategy 1 Monitoring:OFF ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=iiQKA.UserTech;Option=IIQKA.GRIPPERCONTROL;Technology=GRIPPERCONTROL;Application=GRIPPERCONTROL;IlfCommand=IIQKA.GRIPPERCONTROL.GRIPPERCONTROL.GRIPPERCONTROL;IlfVariant=SETSTATE;Device=1;StateKey=1;WaitTime=0;SetReaction=1;MonitorList2=#OFF;
+;ENDFOLD
+Sio_SetStateAndCheck(1, 1, 0 / 1000, 1)
+Sio_SetMon( #OFF, 1, 1)
+;ENDFOLD
+WAIT SEC 1.0
+LOOP
+;FOLD SLIN F1alto CONT AFAP Vel=2 m/s CPDAT13 Tool[1]:Gripper Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=F1alto; Kuka.BlendingEnabled=True; Kuka.MoveDataName=CPDAT13; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN XF1alto WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(FF1alto), $BASE = SBASE(FF1alto.BASE_NO), $IPO_MODE = SIPO_MODE(FF1alto.IPO_FRAME), $LOAD = SLOAD(FF1alto.TOOL_NO), $ACC = SACC_CP2(LCPDAT13, 1), $ORI_TYPE = SORI_TYP(LCPDAT13), $APO = SAPO(LCPDAT13), $JERK = SJERK(LCPDAT13), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0) C_Spl
+;ENDFOLD
+;FOLD SLIN <F1>  Vel=2 m/s CPDAT1 Tool[1]:Gripper Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=True; Kuka.PointName=F1; Kuka.BlendingEnabled=False; Kuka.MoveDataName=CPDAT1; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN gXF1 WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(gFF1), $BASE = SBASE(gFF1.BASE_NO), $IPO_MODE = SIPO_MODE(gFF1.IPO_FRAME), $LOAD = SLOAD(gFF1.TOOL_NO), $ACC = SACC_CP2(LCPDAT1, 1), $ORI_TYPE = SORI_TYP(LCPDAT1), $APO = SAPO(LCPDAT1), $JERK = SJERK(LCPDAT1), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0)
+;ENDFOLD
+;FOLD SetState Device:Gripper_01 State:CLOSE Wait:500ms Check with Strategy 1 Monitoring:OFF ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=iiQKA.UserTech;Option=IIQKA.GRIPPERCONTROL;Technology=GRIPPERCONTROL;Application=GRIPPERCONTROL;IlfCommand=IIQKA.GRIPPERCONTROL.GRIPPERCONTROL.GRIPPERCONTROL;IlfVariant=SETSTATE;Device=1;StateKey=2;WaitTime=500;SetReaction=1;MonitorList2=#OFF;
+;ENDFOLD
+Sio_SetStateAndCheck(1, 2, 500 / 1000, 1)
+Sio_SetMon( #OFF, 1, 1)
+;ENDFOLD
+WAIT SEC 0.5
+;FOLD SLIN show CONT AFAP Vel=2 m/s CPDAT8 Tool[2]:Fialetta Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=show; Kuka.BlendingEnabled=True; Kuka.MoveDataName=CPDAT8; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN Xshow WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(Fshow), $BASE = SBASE(Fshow.BASE_NO), $IPO_MODE = SIPO_MODE(Fshow.IPO_FRAME), $LOAD = SLOAD(Fshow.TOOL_NO), $ACC = SACC_CP2(LCPDAT8, 1), $ORI_TYPE = SORI_TYP(LCPDAT8), $APO = SAPO(LCPDAT8), $JERK = SJERK(LCPDAT8), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0) C_Spl
+;ENDFOLD
+;FOLD SLIN show1 CONT AFAP Vel=2 m/s CPDAT9 Tool[2]:Fialetta Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=show1; Kuka.BlendingEnabled=True; Kuka.MoveDataName=CPDAT9; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN Xshow1 WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(Fshow1), $BASE = SBASE(Fshow1.BASE_NO), $IPO_MODE = SIPO_MODE(Fshow1.IPO_FRAME), $LOAD = SLOAD(Fshow1.TOOL_NO), $ACC = SACC_CP2(LCPDAT9, 1), $ORI_TYPE = SORI_TYP(LCPDAT9), $APO = SAPO(LCPDAT9), $JERK = SJERK(LCPDAT9), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0) C_Spl
+;ENDFOLD
+;FOLD SLIN show2 CONT AFAP Vel=2 m/s CPDAT10 Tool[2]:Fialetta Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=show2; Kuka.BlendingEnabled=True; Kuka.MoveDataName=CPDAT10; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN Xshow2 WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(Fshow2), $BASE = SBASE(Fshow2.BASE_NO), $IPO_MODE = SIPO_MODE(Fshow2.IPO_FRAME), $LOAD = SLOAD(Fshow2.TOOL_NO), $ACC = SACC_CP2(LCPDAT10, 1), $ORI_TYPE = SORI_TYP(LCPDAT10), $APO = SAPO(LCPDAT10), $JERK = SJERK(LCPDAT10), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0) C_Spl
+;ENDFOLD
+;FOLD SLIN show3 CONT AFAP Vel=2 m/s CPDAT11 Tool[2]:Fialetta Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=show3; Kuka.BlendingEnabled=True; Kuka.MoveDataName=CPDAT11; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN Xshow3 WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(Fshow3), $BASE = SBASE(Fshow3.BASE_NO), $IPO_MODE = SIPO_MODE(Fshow3.IPO_FRAME), $LOAD = SLOAD(Fshow3.TOOL_NO), $ACC = SACC_CP2(LCPDAT11, 1), $ORI_TYPE = SORI_TYP(LCPDAT11), $APO = SAPO(LCPDAT11), $JERK = SJERK(LCPDAT11), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0) C_Spl
+;ENDFOLD
+
+;FOLD SLIN show CONT AFAP Vel=2 m/s CPDAT8 Tool[2]:Fialetta Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=show; Kuka.BlendingEnabled=True; Kuka.MoveDataName=CPDAT8; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN Xshow WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(Fshow), $BASE = SBASE(Fshow.BASE_NO), $IPO_MODE = SIPO_MODE(Fshow.IPO_FRAME), $LOAD = SLOAD(Fshow.TOOL_NO), $ACC = SACC_CP2(LCPDAT8, 1), $ORI_TYPE = SORI_TYP(LCPDAT8), $APO = SAPO(LCPDAT8), $JERK = SJERK(LCPDAT8), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0) C_Spl
+;ENDFOLD
+
+;FOLD SPTP F1alto CONT Vel=100 % PDAT1 Tool[1]:Gripper Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=F1alto; Kuka.BlendingEnabled=True; Kuka.MoveDataPtpName=PDAT1; Kuka.VelocityPtp=100; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; IlfCommand=SPTP
+;ENDFOLD
+SET_POSITION_CTRL()
+SPTP XF1alto WITH $VEL_AXIS[1] = SVEL_JOINT(100.0), $TOOL = STOOL2(FF1alto), $BASE = SBASE(FF1alto.BASE_NO), $IPO_MODE = SIPO_MODE(FF1alto.IPO_FRAME), $LOAD = SLOAD(FF1alto.TOOL_NO), $ACC_AXIS[1] = SACC_JOINT(PPDAT1), $APO = SAPO_PTP(PPDAT1), $GEAR_JERK[1] = SGEAR_JERK(PPDAT1), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0) C_Spl
+;ENDFOLD
+;FOLD SLIN <F1>  Vel=2 m/s CPDAT7 Tool[1]:Gripper Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=True; Kuka.PointName=F1; Kuka.BlendingEnabled=False; Kuka.MoveDataName=CPDAT7; Kuka.VelocityPath=2; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; Kuka.MovementParamSetIndex=1; IlfCommand=SLIN
+;ENDFOLD
+SET_POSITION_CTRL()
+SLIN gXF1 WITH $VEL = SVEL_CP2(2.0, 1), $TOOL = STOOL2(gFF1), $BASE = SBASE(gFF1.BASE_NO), $IPO_MODE = SIPO_MODE(gFF1.IPO_FRAME), $LOAD = SLOAD(gFF1.TOOL_NO), $ACC = SACC_CP2(LCPDAT7, 1), $ORI_TYPE = SORI_TYP(LCPDAT7), $APO = SAPO(LCPDAT7), $JERK = SJERK(LCPDAT7), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0)
+;ENDFOLD
+;FOLD SetState Device:Gripper_01 State:OPEN Wait:500ms Check with Strategy 1 Monitoring:OFF ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=iiQKA.UserTech;Option=IIQKA.GRIPPERCONTROL;Technology=GRIPPERCONTROL;Application=GRIPPERCONTROL;IlfCommand=IIQKA.GRIPPERCONTROL.GRIPPERCONTROL.GRIPPERCONTROL;IlfVariant=SETSTATE;Device=1;StateKey=1;WaitTime=500;SetReaction=1;MonitorList2=#OFF;
+;ENDFOLD
+Sio_SetStateAndCheck(1, 1, 500 / 1000, 1)
+Sio_SetMon( #OFF, 1, 1)
+;ENDFOLD
+WAIT SEC 0.5
+ENDLOOP
+;FOLD SPTP HOME Vel=100 % DEFAULT Tool[1]:Gripper Base[0] POS_CTRL ;%{PE}
+;FOLD Parameters ;%{h}
+;Params IlfProvider=kukaroboter.basistech.inlineforms.movement.spline; Kuka.IsGlobalPoint=False; Kuka.PointName=HOME; Kuka.BlendingEnabled=False; Kuka.MoveDataPtpName=DEFAULT; Kuka.VelocityPtp=100; Kuka.VelocityFieldEnabled=True; Kuka.ColDetectFieldEnabled=True; Kuka.CurrentCDSetIndex=0; Kuka.MovementParameterFieldEnabled=True; IlfCommand=SPTP
+;ENDFOLD
+SET_POSITION_CTRL()
+SPTP XHOME WITH $VEL_AXIS[1] = SVEL_JOINT(100.0), $TOOL = STOOL2(FHOME), $BASE = SBASE(FHOME.BASE_NO), $IPO_MODE = SIPO_MODE(FHOME.IPO_FRAME), $LOAD = SLOAD(FHOME.TOOL_NO), $ACC_AXIS[1] = SACC_JOINT(PDEFAULT), $APO = SAPO_PTP(PDEFAULT), $GEAR_JERK[1] = SGEAR_JERK(PDEFAULT), $COLLMON_TOL_PRO[1] = USE_CM_PRO_VALUES(0)
+;ENDFOLD
+END

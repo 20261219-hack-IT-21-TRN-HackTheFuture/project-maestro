@@ -6,7 +6,7 @@ Real-time contactless hand-safety pre-stop engine + EU Machinery Regulation `(EU
 
 1. **Layer 1 — Contactless Vision Pre-Stop (Non-Safety-Rated Operational Layer):**
    - Multi-camera real-time hand detection (**Google MediaPipe `HandLandmarker`**) supporting laptop webcams + dynamic smartphone cameras (USB via Iriun/DroidCam or Wi-Fi via IP Webcam).
-   - **3-layer anti-false-positive filtering:** ≥72% confidence threshold, minimum hand-area filter (ignores distant passersby), ≥5 landmarks in zone + 3-frame temporal confirmation (~90 ms).
+   - **3-layer anti-false-positive filtering:** ≥72% confidence threshold, minimum hand-area filter (ignores distant passersby), and 3-frame temporal confirmation (~60–90 ms); once a real hand is confirmed, **even 1 fingertip** crossing into the inner safety box triggers an instant stop.
    - **ISO 10218:2025 SSM zones:** Outer yellow *Approach Warning* (logged locally without spamming the supervisor) + inner red *Contactless Stop* (freezes the cobot pick-and-place task *before* physical contact).
    - **Maestro Smart Escalation (Track 6 — *Many robots, one human*):**
      - Brief hand pass (<5.5s) → pauses immediately, then auto-resumes safely after 1.5s clear zone (*Local Safe Recovery — supervisor not woken*).

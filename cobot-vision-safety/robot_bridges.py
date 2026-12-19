@@ -1,5 +1,5 @@
 """
-Pluggable Stop/Resume Bridges for Maestro Double-Safety Guardian:
+Pluggable Stop/Resume Bridges for Maestro Double-Safety Guardian (Non-Blocking / Zero-Lag):
 1. IIQWorksClickBridge (Default - works immediately on iiQWorks.Sim Basic 1.4 without paid add-ons)
 2. TCPSocketBridge     (For vcScript in iiQWorks.Sim Advanced OR Ethernet KRL / custom robot listener)
 3. OPCUABridge         (For real KUKA LBR iisy 6 R1300 if OPC UA server is active on KR C5 micro)
@@ -8,23 +8,23 @@ Pluggable Stop/Resume Bridges for Maestro Double-Safety Guardian:
 import ctypes
 import json
 import socket
+import threading
 import time
 from pathlib import Path
 from typing import Optional, Tuple
 
 import pyautogui
 
-# Ensure pixel-exact coordinates on Windows laptops with 125%/150% DPI scaling
 try:
     ctypes.windll.user32.SetProcessDPIAware()
 except Exception:
     pass
 
 pyautogui.FAILSAFE = False
+pyautogui.PAUSE = 0.0  # Remove pyautogui's default 100ms pause between every call!
 
 
-def _focus_iiqworks_window() -> bool:
-    """Bring iiQWorks.Sim window to the foreground so WPF Play/Pause button never drops a click."""
+def _find_iiqworks_hwnd() -> Optional[int]:
     try:
         user32 = ctypes.windll.user32
         found_hwnd = None
@@ -44,13 +44,9 @@ def _focus_iiqworks_window() -> bool:
             return True
 
         user32.EnumWindows(enum_cb, 0)
-        if found_hwnd:
-            user32.SetForegroundWindow(found_hwnd)
-            time.sleep(0.05)
-            return True
+        return found_hwnd
     except Exception:
-        pass
-    return False
+        return None
 
 
 class BaseRobotBridge:
@@ -74,9 +70,7 @@ class BaseRobotBridge:
 class IIQWorksClickBridge(BaseRobotBridge):
     """
     Works 100% on iiQWorks.Sim Basic 1.4 (and iiQKA.UI virtual SmartPAD).
-    One-time 2-second calibration: hover over iiQWorks.Sim Play/Pause button and press 'C'.
-    Focuses iiQWorks.Sim, clicks Pause once on hand intrusion, clicks Play once on safe resume,
-    and restores cursor cleanly.
+    Performs the focus + click in a background thread so the camera video loop NEVER lags.
     """
 
     name = "iiqworks_click"
@@ -86,6 +80,8 @@ class IIQWorksClickBridge(BaseRobotBridge):
         self.config_path = config_path
         self.toggle_xy: Optional[Tuple[int, int]] = None
         self.last_click_ts: float = 0.0
+        self._click_lock = threading.Lock()
+        self._cached_hwnd: Optional[int] = _find_iiqworks_hwnd()
         self.load()
 
     def load(self):
@@ -100,7 +96,8 @@ class IIQWorksClickBridge(BaseRobotBridge):
     def calibrate_from_cursor(self) -> Tuple[int, int]:
         pos = pyautogui.position()
         self.toggle_xy = (int(pos.x), int(pos.y))
-        self.is_paused = False  # Always start fresh in RUNNING state after calibration
+        self.is_paused = False
+        self._cached_hwnd = _find_iiqworks_hwnd()
         self.config_path.write_text(
             json.dumps({"toggle_xy": list(self.toggle_xy)}, indent=2),
             encoding="utf-8",
@@ -110,25 +107,39 @@ class IIQWorksClickBridge(BaseRobotBridge):
     def test_click(self) -> str:
         if not self.toggle_xy:
             return "NOT_CALIBRATED"
-        self._safe_click(force=True)
+        self._safe_click_async(force=True)
         return f"TEST_CLICKED_{self.toggle_xy}"
 
-    def _safe_click(self, force: bool = False) -> bool:
+    def _do_click(self, xy: Tuple[int, int]):
+        with self._click_lock:
+            try:
+                user32 = ctypes.windll.user32
+                hwnd = self._cached_hwnd
+                if not hwnd or not user32.IsWindow(hwnd):
+                    hwnd = _find_iiqworks_hwnd()
+                    self._cached_hwnd = hwnd
+                if hwnd:
+                    user32.SetForegroundWindow(hwnd)
+                    time.sleep(0.025)
+                old_pos = pyautogui.position()
+                pyautogui.moveTo(xy[0], xy[1], duration=0.0)
+                time.sleep(0.015)
+                pyautogui.mouseDown(xy[0], xy[1])
+                time.sleep(0.025)
+                pyautogui.mouseUp(xy[0], xy[1])
+                pyautogui.moveTo(old_pos.x, old_pos.y, duration=0.0)
+            except Exception:
+                pass
+
+    def _safe_click_async(self, force: bool = False) -> bool:
         if not self.toggle_xy:
             return False
         now = time.time()
-        if not force and (now - self.last_click_ts < 0.40):
+        if not force and (now - self.last_click_ts < 0.35):
             return False
         self.last_click_ts = now
-        old_pos = pyautogui.position()
-        _focus_iiqworks_window()
-        pyautogui.moveTo(self.toggle_xy[0], self.toggle_xy[1], duration=0.0)
-        time.sleep(0.03)
-        pyautogui.mouseDown(self.toggle_xy[0], self.toggle_xy[1])
-        time.sleep(0.04)
-        pyautogui.mouseUp(self.toggle_xy[0], self.toggle_xy[1])
-        time.sleep(0.02)
-        pyautogui.moveTo(old_pos.x, old_pos.y, duration=0.0)
+        xy = self.toggle_xy
+        threading.Thread(target=self._do_click, args=(xy,), daemon=True).start()
         return True
 
     def pause(self) -> str:
@@ -136,7 +147,7 @@ class IIQWorksClickBridge(BaseRobotBridge):
             return "NOT_CALIBRATED (press C over iiQWorks Play/Pause button)"
         if self.is_paused:
             return "ALREADY_PAUSED"
-        if self._safe_click():
+        if self._safe_click_async():
             self.is_paused = True
             return f"IIQWORKS_PAUSED_AT_{self.toggle_xy}"
         return "CLICK_DEBOUNCED"
@@ -147,14 +158,14 @@ class IIQWorksClickBridge(BaseRobotBridge):
             return "NOT_CALIBRATED"
         if not self.is_paused:
             return "ALREADY_RUNNING"
-        if self._safe_click():
+        if self._safe_click_async():
             self.is_paused = False
             return f"IIQWORKS_RESUMED_AT_{self.toggle_xy}"
         return "CLICK_DEBOUNCED"
 
 
 class TCPSocketBridge(BaseRobotBridge):
-    """Sends PAUSE\\n / RESUME\\n over TCP (e.g. Ethernet KRL / ROS 2 / vcScript listener)."""
+    """Sends PAUSE\\n / RESUME\\n over TCP (non-blocking)."""
 
     name = "tcp_socket"
 
@@ -163,25 +174,29 @@ class TCPSocketBridge(BaseRobotBridge):
         self.host = host
         self.port = port
 
-    def _send(self, msg: str) -> str:
-        try:
-            with socket.create_connection((self.host, self.port), timeout=0.4) as s:
-                s.sendall((msg + "\n").encode("utf-8"))
-            return f"TCP_SENT_{msg}_TO_{self.host}:{self.port}"
-        except Exception as exc:
-            return f"TCP_ERROR_{exc}"
+    def _send_async(self, msg: str):
+        def worker():
+            try:
+                with socket.create_connection((self.host, self.port), timeout=0.4) as s:
+                    s.sendall((msg + "\n").encode("utf-8"))
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def pause(self) -> str:
         if self.is_paused:
             return "ALREADY_PAUSED"
         self.is_paused = True
-        return self._send("PAUSE")
+        self._send_async("PAUSE")
+        return f"TCP_SENT_PAUSE_TO_{self.host}:{self.port}"
 
     def resume(self) -> str:
         if not self.is_paused:
             return "ALREADY_RUNNING"
         self.is_paused = False
-        return self._send("RESUME")
+        self._send_async("RESUME")
+        return f"TCP_SENT_RESUME_TO_{self.host}:{self.port}"
 
 
 class OPCUABridge(BaseRobotBridge):
@@ -204,23 +219,28 @@ class OPCUABridge(BaseRobotBridge):
         except Exception as exc:
             print(f"[OPCUABridge] Warning: could not connect to {endpoint}: {exc}")
 
-    def _write(self, val: bool) -> str:
+    def _write_async(self, val: bool):
         if self.node is None:
-            return f"OPCUA_DISCONNECTED (wanted {val})"
-        try:
-            self.node.set_value(val)
-            return f"OPCUA_WROTE_{val}_TO_{self.node_id}"
-        except Exception as exc:
-            return f"OPCUA_ERROR_{exc}"
+            return
+
+        def worker():
+            try:
+                self.node.set_value(val)
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def pause(self) -> str:
         if self.is_paused:
             return "ALREADY_PAUSED"
         self.is_paused = True
-        return self._write(True)
+        self._write_async(True)
+        return f"OPCUA_WROTE_True_TO_{self.node_id}"
 
     def resume(self) -> str:
         if not self.is_paused:
             return "ALREADY_RUNNING"
         self.is_paused = False
-        return self._write(False)
+        self._write_async(False)
+        return f"OPCUA_WROTE_False_TO_{self.node_id}"

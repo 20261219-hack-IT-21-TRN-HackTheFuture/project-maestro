@@ -82,11 +82,15 @@ class MaestroState:
             entry["sha256"] = entry_hash
             self.prev_hash = entry_hash
             self.events.append(entry)
-            try:
-                self.log_path.write_text(json.dumps(self.events, indent=2), encoding="utf-8")
-            except Exception:
-                pass
+            payload = json.dumps(self.events, indent=2)
+            threading.Thread(target=self._flush_disk, args=(payload,), daemon=True).start()
             return entry
+
+    def _flush_disk(self, payload: str):
+        try:
+            self.log_path.write_text(payload, encoding="utf-8")
+        except Exception:
+            pass
 
     def verify_chain(self) -> Dict[str, Any]:
         with self.lock:
