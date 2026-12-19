@@ -286,13 +286,16 @@ async function build() {
   }
   for (const n of ['zone_warn', 'zone_stop', 'rover_led', 'shuttle_led', 'drone_led']) if (named[n]) named[n].material = named[n].material.clone();
   addOverlays();
+  L.mergeStatic(bodies[0], new Set(Object.values(named)));  // named parts change colour at run time, so they stay separate
+  scene.traverse(o => { if (o.material?.map) renderer.initTexture(o.material.map); });
+  await renderer.compileAsync(scene, camera);  // shaders and textures ready before the first frame: no stutter on the first click
   $('load').remove();
 }
 
 // ------------------------------------------------------------------ overlays: LiDAR, safety zones, alert ring, tags
 let beacon, lidarPts, zoneSlow, zoneStop, ring;
 function addOverlays() {
-  for (const [k, label] of [['rover', 'AMR 01'], ['shuttle', 'AMR 03']]) bodies[M.robot_bodies[k]].add(L.amr(named[k + '_led'].material, label));
+  for (const [k, label] of [['rover', 'AMR 01'], ['shuttle', 'AMR 03']]) bodies[M.robot_bodies[k]].add(L.mergeStatic(L.amr(named[k + '_led'].material, label)));
   people.worker = L.person(); people.operator = L.person({vest:0xF0641E, helmet:0x2F62C8, skin:0xE0AE8C});
   for (const k in people) bodies[M.robot_bodies[k]].add(people[k]);
   bodies[+Object.keys(M.names).find(b => M.names[b] === 'cobot_link7')].add(L.gripper());
@@ -355,7 +358,10 @@ async function poll() {
 }
 function applyPoses() {
   if (!M) return;
-  for (const [b, x, y, z, qw, qx, qy, qz] of S.poses) { const g = bodies[b]; g.position.set(x, y, z); g.quaternion.set(qx, qy, qz, qw); }
+  for (const [b, x, y, z, qw, qx, qy, qz] of S.poses) {
+    const g = bodies[b], t = g.userData.to ||= {p:new THREE.Vector3(), q:new THREE.Quaternion()};
+    t.p.set(x, y, z); t.q.set(qx, qy, qz, qw); if (g.position.distanceTo(t.p) > 1) { g.position.copy(t.p); g.quaternion.copy(t.q); }  // reset: jump, don't glide
+  }
   const pos = lidarPts.geometry.attributes.position, n = Math.min(S.lidar.length, 120);
   for (let i = 0; i < n; i++) pos.setXYZ(i, S.lidar[i][0], S.lidar[i][1], 0.33);
   pos.needsUpdate = true; lidarPts.geometry.setDrawRange(0, n);
@@ -368,7 +374,7 @@ function applyPoses() {
   if (named.zone_warn) named.zone_warn.material.opacity = cs === 'SLOW' ? .5 : .2;
   const dr = R.drone; ring.visible = dr.state === 'WAITING_APPROVAL' || dr.state === 'HOLD';
   ring.position.set(dr.position[0], dr.position[1], dr.position[2]); ring.scale.setScalar(1 + .15 * pulse);
-  for (const k in people) { const b = bodies[M.robot_bodies[k]]; people[k].moved(b.position.x, b.position.y, 2 * Math.atan2(b.quaternion.z, b.quaternion.w), S.simulation_time); }
+  for (const k in people) { const {p, q} = bodies[M.robot_bodies[k]].userData.to; people[k].moved(p.x, p.y, 2 * Math.atan2(q.z, q.w), S.simulation_time); }
   beacon.show(cs);
   const inAisle = Math.abs(S.worker[1]) < 2.2;
   personRing.visible = inAisle; personRing.position.set(S.worker[0], S.worker[1], 0.02); personRing.scale.setScalar(1 + .2 * pulse);
@@ -379,14 +385,15 @@ const dot = c => `<i style="background:${c}"></i>`;
 function drawTags() {
   if (!S || !M) return;
   for (const r of S.robots) {
-    const [n] = NAMES[r.key], [x, y, z] = r.position, h = r.key === 'cobot' ? 1.75 : r.key === 'drone' ? 0.55 : 0.85;
+    const [n] = NAMES[r.key], [x, y, z] = r.position, h = r.key === 'cobot' ? 1.2 : r.key === 'drone' ? 0.55 : 0.85;
     place(tag(r.key, `${dot(r.color)}${n} · ${lab(r.state)}`, r.state === 'WAITING_APPROVAL' ? 'alert' : ''), x, y, z + h);
   }
   const inAisle = Math.abs(S.worker[1]) < 2.2, cs = S.robots.find(r => r.key === 'cobot').state, dr = S.robots.find(r => r.key === 'drone').state;
   place(tag('worker', inAisle ? `${dot('#F97316')}Person in the aisle` : 'Worker', inAisle ? 'alert' : 'soft'), S.worker[0], S.worker[1], 2.05);
   place(tag('cable', `${dot('#F97316')}Hanging cable · 2.6 m`, dr === 'HOLD' || dr === 'WAITING_APPROVAL' ? 'alert' : 'soft'), 18, 1.4, 3.15);
+  const near = camera.position.distanceTo(controls.target) < 20;
   const hz = tag('hand', `${dot('#EF4444')}Hand in the stop zone`, 'alert');
-  if (cs === 'STOP' || cs === 'WAITING_APPROVAL') { const h = bodies[M.robot_bodies.hand].position; place(hz, h.x, h.y, h.z + .95); } else hz.style.display = 'none';
+  if (near && (cs === 'STOP' || cs === 'WAITING_APPROVAL')) { const h = bodies[M.robot_bodies.hand].position; place(hz, h.x, h.y, h.z + .95); } else hz.style.display = 'none';
 }
 
 function drawPanels() {
@@ -465,6 +472,8 @@ $('reset').onclick = () => { post('/api/reset'); $('msgs').innerHTML = ''; addMs
 let prev = 0;
 function frame(now) {
   const dt = Math.min(.1, (now - prev) / 1000); prev = now;
+  const ease = 1 - Math.exp(-dt * 22);  // the simulation sends 30 poses a second: glide between them
+  for (const b in bodies) { const t = bodies[b].userData.to; if (t) { bodies[b].position.lerp(t.p, ease); bodies[b].quaternion.slerp(t.q, ease); } }
   if (S && !S.paused) for (const k in people) people[k].animate(dt, k === 'operator' ? bodies[M.robot_bodies.hand].position : null);
   if (camAnim) {
     const k = Math.min((now - camAnim.s) / 1100, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;

@@ -152,6 +152,28 @@ export function beacon() {   // tower light: the cobot's state, readable from ac
   return g;
 }
 
+/** Bake every plain mesh under `group` into one mesh per material: a thousand rack parts become a dozen draw calls. */
+export function mergeStatic(group, keep = new Set()) {
+  group.updateWorldMatrix(true, true);
+  const inv = group.matrixWorld.clone().invert(), sets = new Map(), gone = [], mat = new THREE.Matrix4();
+  group.traverse(m => { if (!m.isMesh || !m.visible || keep.has(m) || Array.isArray(m.material)) return;
+    const key = `${m.material.uuid}|${m.castShadow}`; if (!sets.has(key)) sets.set(key, []); sets.get(key).push(m); gone.push(m); });
+  for (const list of sets.values()) {
+    let nv = 0, ni = 0; for (const {geometry:g} of list) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let v = 0, i = 0;
+    for (const m of list) {
+      const g = m.geometry.clone().applyMatrix4(mat.multiplyMatrices(inv, m.matrixWorld)), n = g.attributes.position.count;
+      P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3); if (g.attributes.uv) U.set(g.attributes.uv.array, v * 2);
+      if (g.index) for (let k = 0; k < g.index.count; k++) I[i++] = v + g.index.getX(k); else for (let k = 0; k < n; k++) I[i++] = v + k;
+      v += n; g.dispose();
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    const o = new THREE.Mesh(g, list[0].material); o.castShadow = list[0].castShadow; o.receiveShadow = true; group.add(o);
+  }
+  gone.forEach(m => m.removeFromParent()); return group;
+}
+
 // ------------------------------------------------------------------ people: lofted body parts on a small skeleton
 // A ring is [z, depth radius, half width, x offset].
 function loft(rings, from = 0, to = 2 * PI, seg = 32) {
