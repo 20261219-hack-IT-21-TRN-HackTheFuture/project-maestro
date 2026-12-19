@@ -84,7 +84,7 @@ section.accent { background:#2F62F5; color:#F5F7FF; }
 <h1 class="hero">MAESTRO</h1>
 <p class="lead" style="margin-top:36px; width:1180px;">One human, many robots.<br>MAESTRO decides what deserves a human.</p>
 </div>
-<div class="foot"><p class="foot-l">Night‑shift fleet twin · real KUKA cobot safety</p><p class="foot-l">Ferdinando Conte · Matteo Trossi · Jose Ospina</p></div>
+<div class="foot"><p class="foot-l">Night‑shift fleet twin · webcam safety on KUKA iiQWorks</p><p class="foot-l">Ferdinando Conte · Matteo Trossi · Jose Ospina</p></div>
 <aside>Presenter. Hold this slide while you are introduced, then go straight to the problem. Fill in the team name in the footer before the pitch.</aside>
 </section>
 
@@ -149,10 +149,10 @@ section.accent { background:#2F62F5; color:#F5F7FF; }
 </section>
 
 <section id="handoff" class="accent">
-<p class="eyebrow">05 · LIVE · THE REAL ARM</p>
+<p class="eyebrow">05 · REAL WEBCAM → KUKA iiQWorks SIMULATION</p>
 <div style="display:grid; grid-template-columns:820px 1fr; gap:64px; margin-top:40px; align-items:start;">
-<div><h2 class="title" style="font-size:96px; color:#F5F7FF; letter-spacing:-2px;">Same rule.<br>On the real KUKA.</h2>
-<p class="lead" style="margin-top:36px; color:#F5F7FF;">A webcam watches the cell. A hand comes close, and the LBR iisy stops.</p></div>
+<div><h2 class="title" style="font-size:96px; color:#F5F7FF; letter-spacing:-2px;">Same rule.<br>On KUKA’s simulator.</h2>
+<p class="lead" style="margin-top:36px; color:#F5F7FF;">A real webcam sees a real hand. MAESTRO pauses the LBR iisy in iiQWorks.</p></div>
 <video controls preload="auto" src="assets/maestro_demo_backup_h264.mp4" style="width:780px; height:439px; border-radius:16px; background:#14171F; display:block;"></video>
 </div>
 <div class="accent-row" style="margin-top:64px;">
@@ -160,11 +160,11 @@ section.accent { background:#2F62F5; color:#F5F7FF; }
 <div class="accent-cell"><p class="chip" style="margin:0;">02 · one alert</p><p class="label" style="margin-top:8px;">Stays ≥ 5.5 s, or ≥ 5× in 30 s</p></div>
 <div class="accent-cell"><p class="chip" style="margin:0;">03 · human check</p><p class="label" style="margin-top:8px;">Visibility check, then safe resume</p></div>
 </div>
-<div class="foot"><p class="foot-l">Live on the real arm · backup: the teammate’s video above</p><p class="foot-n"></p></div>
+<div class="foot"><p class="foot-l">Screen recording · real webcam + KUKA iiQWorks.Sim, LBR iisy 6 R1300</p><p class="foot-n"></p></div>
 <aside></aside>
 </section>
 <section id="arch">
-<p class="eyebrow">06 · SAFETY · HOW IT STOPS THE ARM</p>
+<p class="eyebrow">06 · SAFETY · HOW IT STOPS THE ROBOT</p>
 <h2 class="title">Two safety layers. We only add the first.</h2>
 <div class="pipe" style="margin-top:56px;">
 <div class="card rise" style="--i:1;"><p class="label" style="margin-bottom:12px;">CAMERA</p><p class="card-title">Webcam</p><p class="small">Laptop or phone camera on the cell.</p></div>
@@ -173,14 +173,14 @@ section.accent { background:#2F62F5; color:#F5F7FF; }
 <p class="arrow rise" style="--i:2;">→</p>
 <div class="card rise" style="--i:3;"><p class="label" style="margin-bottom:12px;">DECIDE</p><p class="card-title">MAESTRO rule</p><p class="small">Brief → resume. Persistent → one alert.</p></div>
 <p class="arrow rise" style="--i:3;">→</p>
-<div class="card rise" style="--i:4;"><p class="label" style="margin-bottom:12px;">STOP</p><p class="card-title">KRL interrupt</p><p class="small">BRAKE F when $IN[1] goes high.</p></div>
+<div class="card rise" style="--i:4;"><p class="label" style="margin-bottom:12px;">STOP</p><p class="card-title">Pause in iiQWorks</p><p class="small">MAESTRO clicks Pause. KRL stop for the real arm: next step.</p></div>
 </div>
 <div style="display:grid; grid-template-columns:1fr 1fr; gap:32px; margin-top:32px;">
 <div class="card rise" style="--i:5; border-color:#2F62F5;"><p class="label blue" style="margin-bottom:12px;">LAYER 1 · OURS</p><p class="card-title">Contactless pre‑stop</p><p class="small">Yellow zone: warn and log. Red zone: stop before contact. Confidence ≥ 72 %, hand‑size filter, multi‑frame confirmation. An operational layer, not safety‑rated.</p></div>
 <div class="card rise" style="--i:6;"><p class="label" style="margin-bottom:12px;">LAYER 2 · KUKA</p><p class="card-title">Certified torque safety, untouched</p><p class="small">6‑axis joint torque monitoring stays as shipped. 0 changes to the safety PLC: no Art. 18 substantial modification.</p></div>
 </div>
 <div class="foot"><p class="foot-l">MAESTRO decides what deserves a human</p><p class="foot-n"></p></div>
-<aside>Teammate, about 30 seconds. How does it stop the arm? Two layers. Layer one is ours: MediaPipe hand detection on the laptop CPU, 31.7 milliseconds per frame. MAESTRO's rule decides: brief or persistent. To stop, a KRL interrupt brakes the arm: BRAKE F, when input one goes high. Layer two is KUKA's own torque safety. We don't touch it: zero changes to the safety PLC, so no substantial modification under Article 18. Teammate: confirm which stop path today's live arm uses (KRL interrupt on $IN[1], or the iiQWorks.Sim bridge) and say only that one.</aside>
+<aside>Teammate, about 30 seconds. How does it stop the robot? Two layers. Layer one is ours: MediaPipe hand detection on the laptop CPU, 31.7 milliseconds per frame. MAESTRO's rule decides: brief or persistent. To stop, MAESTRO presses Pause in KUKA's simulator. For the physical arm we have written a KRL interrupt; testing it is the next step. Layer two is KUKA's own torque safety. We don't touch it: zero changes to the safety PLC, so no substantial modification under Article 18.</aside>
 </section>
 
 <section id="measured" class="tone2">
@@ -215,7 +215,7 @@ section.accent { background:#2F62F5; color:#F5F7FF; }
 <p class="title blue">One integrator. One night shift.<br>Let’s run the pilot.</p>
 </div>
 <div class="foot"><p class="foot-l">MAESTRO decides what deserves a human</p><p class="foot-n"></p></div>
-<aside>Presenter, about 35 seconds. One human, many robots, one rule: in the twin and on a real KUKA. Next is a pilot with a warehouse integrator, sold per robot per month. We add a layer above each robot's own safety, and we measure one number per shift: interruptions, with every missed hazard checked. Our night‑shift rates are assumptions; the pilot measures the real ones. Our ask: one integrator, one night shift. MAESTRO. Thank you.</aside>
+<aside>Presenter, about 35 seconds. One human, many robots, one rule: in the twin and on KUKA's simulator. Next is a pilot with a warehouse integrator, sold per robot per month. We add a layer above each robot's own safety, and we measure one number per shift: interruptions, with every missed hazard checked. Our night‑shift rates are assumptions; the pilot measures the real ones. Our ask: one integrator, one night shift. MAESTRO. Thank you.</aside>
 </section>
 
 </div>

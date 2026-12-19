@@ -6,12 +6,12 @@ Speakers: Ferdinando Conte, Matteo Trossi, Jose Ospina. (Who presents which part
 
 **Deck to present:** http://localhost:8080/pitch/ (self-contained HTML inside the twin app; ← → or Space to move,
 F for full screen). Slide 4 runs the live twin inside the deck; press B there to show the screenshot backup instead.
-Slide 6 holds the teammate's backup video of the real arm.
+Slide 6 holds the teammate's screen recording: real webcam, KUKA LBR iisy in `iiQWorks.Sim`.
 Editable copy with speaker notes: https://claude.ai/artifact/G4UeYfBTMcCK6DXYCo4NAv
 
 **The thread:** one human, many robots, and **MAESTRO decides what deserves a human**, with one rule:
 
-| | The rule | Twin (presenter) | Real KUKA (teammate) |
+| | The rule | Twin (presenter) | Webcam + iiQWorks.Sim (teammate) |
 |---|---|---|---|
 | 01 | Brief event → **handled locally** | Person in the aisle | Brief hand pass, resumes after 1.5 s clear |
 | 02 | Persistent or repeated → **one alert** | Cable blocks the drone | Hand stays ≥ 5.5 s, or ≥ 5× in 30 s |
@@ -28,7 +28,7 @@ Pace: about 130 words per minute. Lines in *[brackets]* are actions, not words t
 | 0:30–0:45 | 2 · One rule | Presenter | Slide 3 | ~30 |
 | 0:45–1:55 | 3 · The twin: three cases | Presenter | `localhost:8080/v2` | ~115 |
 | 1:55–2:15 | 4 · By morning | Presenter | Twin, then slide 5 | ~40 |
-| 2:15–3:00 | 5 · Same rule, real KUKA | Presenter (bridge), then teammate | Real arm + teammate's console | ~80 |
+| 2:15–3:00 | 5 · Same rule, KUKA's simulator | Presenter (bridge), then teammate | iiQWorks.Sim + teammate's console | ~80 |
 | 3:00–3:55 | 6 · Safety: how it works, measured | Teammate | Slides 7–8 | ~110 |
 | 3:55–4:30 | 7 · Business and ask | Presenter | Slide 9 | ~70 |
 
@@ -95,22 +95,22 @@ pick‑and‑place cycle is scripted.
 
 **Fallback:** if the brief does not appear, go straight to slide 5 and say the same lines.
 
-## 5 · Same rule, real KUKA · 2:15–3:00
+## 5 · Same rule, KUKA's simulator · 2:15–3:00
 
-**Who:** Presenter for the bridge, then the teammate. **Screen:** the real arm and the teammate's console; slide 6
-"Same rule. On the real KUKA." on the projector.
+**Who:** Presenter for the bridge, then the teammate. **Screen:** iiQWorks.Sim and the teammate's console; slide 6
+"Same rule. On KUKA's simulator." on the projector.
 
 **Presenter (bridge):**
 
-> Same rule. Now on the real KUKA.
+> Same rule. Now a real webcam and real computer vision, connected to KUKA's own simulator, iiQWorks.
 
 **Teammate:**
 
-> This is the KUKA LBR iisy, with a webcam watching the cell.
+> This is the KUKA LBR iisy in iiQWorks, with a real webcam watching for hands.
 
 *[Hand moves in briefly, then away.]*
 
-> My hand comes close, and the arm stops. I take it away, and after one and a half seconds clear it resumes on its
+> My hand enters the red zone, and MAESTRO pauses the robot. I take it away, and after one and a half seconds clear it resumes on its
 > own. Nobody is called.
 
 *[Hand stays near the arm.]*
@@ -118,7 +118,7 @@ pick‑and‑place cycle is scripted.
 > Now I leave it there. After five and a half seconds, one grouped alert goes to the supervisor, and the arm stays
 > stopped until they check the cell and resume.
 
-**Fallback:** if the arm or the cable fails, play the video on slide 6 (the teammate's recording of the real arm) and say
+**Fallback:** if the live setup fails, play the video on slide 6 (the teammate's screen recording) and say
 the same words.
 
 ## 6 · Safety: how it works, measured · 3:00–3:55
@@ -128,9 +128,9 @@ session."
 
 *[Slide 7.]*
 
-> How does it stop the arm? Two layers. Layer one is ours: MediaPipe hand detection on the laptop CPU, 31.7
-> milliseconds per frame. MAESTRO's rule decides: brief or persistent. To stop, a KRL interrupt brakes
-> the arm: BRAKE F, when input one goes high.
+> How does it stop the robot? Two layers. Layer one is ours: MediaPipe hand detection on the laptop CPU, 31.7
+> milliseconds per frame. MAESTRO's rule decides: brief or persistent. To stop, MAESTRO presses Pause
+> in KUKA's simulator. For the physical arm we have written a KRL interrupt; testing it is the next step.
 > Layer two is KUKA's own torque safety. We don't touch it: zero changes to the safety PLC, so no substantial
 > modification under Article 18.
 
@@ -141,8 +141,6 @@ session."
 > verify.
 
 **Teammate to confirm before the pitch:**
-- Which stop path today's live arm uses: the KRL interrupt (`BRAKE F` on `$IN[1]`, in `kuka_test_tube_pick.src`) or
-  the `iiQWorks.Sim` click bridge. Say only the one that is true.
 - The slide 8 numbers come from the **virtual KRC5 controller session** (`maestro_audit_log.json`), not from the
   physical arm. Keep "KUKA's virtual controller" in the sentence.
 
@@ -152,7 +150,7 @@ session."
 
 **Who:** Presenter. **Screen:** slide 9 "A pilot, measured per shift."
 
-> One human, many robots, one rule: in the twin and on a real KUKA.
+> One human, many robots, one rule: in the twin and on KUKA's simulator.
 > Next is a pilot with a warehouse integrator, sold per robot per month. We add a layer above each robot's own
 > safety, and we measure one number per shift: interruptions, with every missed hazard checked.
 > Our night‑shift rates are assumptions; the pilot measures the real ones.
@@ -171,7 +169,8 @@ session."
 
 ## Never say
 
-- That the twin's arm is the LBR iisy. It is the KUKA **iiwa 14** model. Only the teammate's arm is the iisy.
+- That we stop a physical arm. The stop pauses KUKA's simulator (`iiQWorks.Sim`); the webcam and the hand are real.
+- That the twin's arm is the LBR iisy. It is the KUKA **iiwa 14** model. Only the teammate's arm, in `iiQWorks.Sim`, is the iisy.
 - That anything scripted is learned: the cobot's pick‑and‑place cycle, the drone's altitude, the people's paths and the
   twin's hand distance (it stands in for the webcam) are scripted.
 - That the night shift is 100 robots in 3D. It is a statistical event simulation, and its event rates are assumptions.
