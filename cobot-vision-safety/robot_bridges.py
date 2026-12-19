@@ -173,18 +173,7 @@ class IIQWorksClickBridge(BaseRobotBridge):
         with self._click_lock:
             if not self.toggle_xy:
                 return
-            xy = self.toggle_xy
-            for attempt in range(2):
-                running = self._is_sim_actually_running()
-                if running is not None:
-                    if want_paused and not running:
-                        return  # Already paused!
-                    if (not want_paused) and running:
-                        return  # Already running!
-                self._single_click(xy)
-                time.sleep(0.14)
-                if running is None:
-                    return
+            self._single_click(self.toggle_xy)
 
     def test_click(self) -> str:
         if not self.toggle_xy:
