@@ -21,3 +21,7 @@ cobot-vision-safety/models/*.task
 Thumbs.db
 .vscode/
 .idea/
+
+# MuJoCo runtime warnings
+MUJOCO_LOG.TXT
+.elevenlabs_key
