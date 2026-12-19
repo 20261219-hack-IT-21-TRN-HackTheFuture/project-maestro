@@ -30,6 +30,8 @@ from maestro_audit import MaestroState, start_dashboard_thread
 from robot_bridges import BaseRobotBridge, IIQWorksClickBridge, OPCUABridge, TCPSocketBridge
 
 cv2.setNumThreads(2)
+FACE_CASCADE = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+SKIN_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "models" / "hand_landmarker.task"
@@ -148,6 +150,7 @@ def eval_frame(
     full_frame_danger: bool,
     cam_label: str,
     bg_gray: Optional[np.ndarray] = None,
+    skin_guard: bool = True,
 ) -> Tuple[np.ndarray, str, int]:
     """
     Runs MediaPipe HandLandmarker at FULL 640x480 resolution in IMAGE mode (45+ FPS)
@@ -245,7 +248,39 @@ def eval_frame(
             2,
         )
 
-    # Optional Channel B: ISO 13855 Virtual Light Curtain (catches even 1 lone fingertip/tool with no palm!)
+    # Channel 2: Close-Up Finger/Skin Intrusion Guard (catches giant close-up fingers with no palm visible!)
+    if skin_guard and zone_state != "INTRUSION":
+        x1i, y1i, x2i, y2i = int(rx1 * w), int(ry1 * h), int(rx2 * w), int(ry2 * h)
+        ycrcb = cv2.cvtColor(frame, cv2.COLOR_BGR2YCrCb)
+        skin = cv2.inRange(ycrcb, np.array([45, 136, 80]), np.array([255, 175, 128]))
+        # Automatically exclude any human face so only hands/fingers trigger
+        gray_f = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        faces = FACE_CASCADE.detectMultiScale(gray_f, 1.2, 4, minSize=(48, 48))
+        for (fx, fy, fw, fh) in faces:
+            skin[max(0, fy - int(fh * 0.25)):min(h, fy + int(fh * 1.45)), max(0, fx - int(fw * 0.25)):min(w, fx + int(fw * 1.25))] = 0
+        skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, SKIN_KERNEL)
+        skin = cv2.morphologyEx(skin, cv2.MORPH_CLOSE, SKIN_KERNEL)
+        roi_skin = skin[y1i:y2i, x1i:x2i]
+        skin_pct = float(np.count_nonzero(roi_skin)) / max(1, roi_skin.size)
+        if skin_pct >= 0.045:
+            zone_state = "INTRUSION"
+            valid_hands = max(valid_hands, 1)
+            cnts, _ = cv2.findContours(roi_skin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            for c in cnts:
+                if cv2.contourArea(c) > 250:
+                    c_shifted = c + np.array([[[x1i, y1i]]])
+                    cv2.drawContours(frame, [c_shifted], -1, (0, 0, 255), 2)
+            cv2.putText(
+                frame,
+                f"CLOSE-UP FINGERS ({skin_pct*100:.0f}%)",
+                (x1i + 6, y2i - 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                (0, 0, 255),
+                2,
+            )
+
+    # Optional Channel 3: ISO 13855 Virtual Light Curtain (catches ANY object/glove/tool!)
     lc_pct = 0.0
     if bg_gray is not None and bg_gray.shape == (h, w):
         x1i, y1i, x2i, y2i = int(rx1 * w), int(ry1 * h), int(rx2 * w), int(ry2 * h)
@@ -346,6 +381,7 @@ def main():
     last_frame_ids = [-1] * len(cams)
     bg_grays: List[Optional[np.ndarray]] = [None] * len(cams)
     latest_raw_frames: List[Optional[np.ndarray]] = [None] * len(cams)
+    skin_guard = True
 
     print("\n=== HOTKEYS (click the OpenCV window) ===")
     print("  C : Calibrate iiQWorks.Sim Play/Pause | X : TestClick | S : SyncRun | B : Light-Curtain BG Lock")
@@ -387,7 +423,7 @@ def main():
                     continue
 
                 vis, c_state, _ = eval_frame(
-                    frm.copy(), cam.detector, cam.next_timestamp_ms(), red_margin, full_frame_danger, cam.label, bg_grays[i]
+                    frm.copy(), cam.detector, cam.next_timestamp_ms(), red_margin, full_frame_danger, cam.label, bg_grays[i], skin_guard
                 )
                 if len(cams) > 1:
                     vis = cv2.resize(vis, (520, 390), interpolation=cv2.INTER_LINEAR)
@@ -489,9 +525,10 @@ def main():
 
             cv2.putText(banner, f"MAESTRO | {status_txt}", (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
             lc_tag = "LC:ON" if any(g is not None for g in bg_grays) else "LC:OFF"
+            sk_tag = "FGR:ON" if skin_guard else "FGR:OFF"
             cal_txt = (
-                f"FPS:{int(fps_smooth)} | {lc_tag} | {bridge.toggle_xy if isinstance(bridge, IIQWorksClickBridge) else ''}"
-                f" | [C]al [X]Test [B]LightCurtain [S]ync [R]esume [Q]uit"
+                f"FPS:{int(fps_smooth)} | {sk_tag} {lc_tag} | {bridge.toggle_xy if isinstance(bridge, IIQWorksClickBridge) else ''}"
+                f" | [C]al [X]Test [K]FingerGuard [B]LightCurtain [R]esume [Q]uit"
             )
             cv2.putText(banner, cal_txt, (12, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (220, 230, 245), 1)
 
@@ -530,6 +567,9 @@ def main():
                 beep_async(1500, 70)
             elif key in (ord("f"), ord("F")):
                 full_frame_danger = not full_frame_danger
+            elif key in (ord("k"), ord("K")):
+                skin_guard = not skin_guard
+                print(f"[MAESTRO] Close-Up Finger Guard: {skin_guard}")
             elif key in (ord("b"), ord("B")):
                 if any(g is not None for g in bg_grays):
                     bg_grays = [None] * len(cams)
