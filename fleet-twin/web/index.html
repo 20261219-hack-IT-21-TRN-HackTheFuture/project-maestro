@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MAESTRO · Warehouse twin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg:#F2F3F5; --panel:#FFFFFF; --line:#E3E5E9; --line-2:#D3D7DD; --ink:#15171C; --ink-2:#565C66; --ink-3:#878D97;
+    --accent:#D9480F; --accent-ink:#FFFFFF;
+    --go:#22C55E; --slow:#F59E0B; --stop:#EF4444; --wait:#F97316; --manual:#3B82F6; --inspect:#06B6D4; --done:#10B981; --idle:#94A3B8;
+    --r:10px;
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+         display:grid; grid-template-rows:56px 1fr; overflow:hidden; }
+  .num { font-variant-numeric:tabular-nums; }
+  header { display:flex; align-items:center; gap:20px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:baseline; gap:10px; }
+  .brand b { font:700 19px/1 "Segoe UI Variable Display","Segoe UI",sans-serif; letter-spacing:.06em; }
+  .brand span { color:var(--ink-2); font-size:13px; }
+  .hstat { display:flex; gap:18px; margin-left:auto; align-items:center; color:var(--ink-2); font-size:12.5px; }
+  .hstat b { color:var(--ink); font-weight:600; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-weight:600; color:var(--ink); }
+  .live i { width:8px; height:8px; border-radius:50%; background:var(--go); }
+  .live.paused i { background:var(--idle); }
+  main { display:grid; grid-template-columns:300px minmax(0,1fr) 360px; gap:12px; padding:12px; min-height:0; }
+  .col { display:flex; flex-direction:column; gap:12px; min-height:0; overflow:auto; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px 16px; }
+  h2 { margin:0 0 10px; font-size:11.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3);
+       display:flex; justify-content:space-between; align-items:baseline; }
+  h2 small { text-transform:none; letter-spacing:0; font-weight:500; color:var(--ink-3); font-size:12px; }
+  .robot { display:grid; grid-template-columns:1fr auto; gap:2px 8px; padding:10px 8px; margin:0 -8px; border-radius:8px; cursor:pointer; }
+  .robot:hover { background:#F6F7F9; }
+  .robot + .robot { border-top:1px solid var(--line); border-radius:0; }
+  .robot .name { font-weight:600; }
+  .robot .meta { grid-column:1 / 3; color:var(--ink-2); font-size:12.5px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:2px 9px 2px 7px; border:1px solid var(--line-2); border-radius:20px;
+          font-size:11.5px; font-weight:600; letter-spacing:.02em; color:var(--ink); white-space:nowrap; align-self:center; }
+  .chip i { width:8px; height:8px; border-radius:50%; }
+  .steps { display:flex; flex-direction:column; gap:6px; }
+  .step { display:grid; grid-template-columns:22px 1fr; gap:8px; align-items:center; width:100%; text-align:left; background:#fff;
+          border:1px solid var(--line-2); border-radius:8px; padding:8px 10px; font:inherit; color:var(--ink); cursor:pointer; }
+  .step:hover { border-color:var(--ink-3); }
+  .step b { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#EEF0F3; font-size:12px; }
+  .step span small { display:block; color:var(--ink-3); font-size:12px; }
+  .cmd { display:flex; gap:6px; margin-bottom:8px; }
+  .cmd input { flex:1; min-width:0; border:1px solid var(--line-2); border-radius:8px; padding:8px 10px; font:inherit; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border:1px solid var(--accent); border-radius:8px; padding:8px 12px;
+                   font:600 13px "Segoe UI",sans-serif; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line-2); border-radius:8px; padding:8px 12px; font:500 13px "Segoe UI",sans-serif; cursor:pointer; }
+  button.ghost:hover { border-color:var(--ink-3); }
+  .row-btns { display:flex; gap:6px; flex-wrap:wrap; }
+
+  .stage { display:grid; grid-template-rows:minmax(0,1fr) 168px; gap:12px; min-height:0; }
+  .view { position:relative; background:#E9ECEF; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; min-height:0; }
+  .view canvas { display:block; width:100%; height:100%; }
+  .view .bar { position:absolute; left:12px; top:12px; display:flex; gap:6px; flex-wrap:wrap; }
+  .view .bar button { background:rgba(255,255,255,.92); border:1px solid var(--line-2); border-radius:7px; padding:6px 10px; font:500 12.5px "Segoe UI",sans-serif; color:var(--ink); cursor:pointer; }
+  .view .bar button.on { border-color:var(--ink); }
+  .view .corner { position:absolute; right:12px; top:12px; display:flex; gap:6px; }
+  .view .legend { position:absolute; left:12px; bottom:12px; background:rgba(255,255,255,.92); border:1px solid var(--line-2); border-radius:8px;
+                  padding:7px 10px; font-size:12px; color:var(--ink-2); display:flex; gap:14px; }
+  .view .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  .tag { position:absolute; transform:translate(-50%,-100%); pointer-events:none; white-space:nowrap; background:rgba(255,255,255,.95);
+         border:1px solid var(--line-2); border-radius:6px; padding:2px 7px 2px 6px; font-size:11.5px; font-weight:600; color:var(--ink);
+         display:flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .tag i { width:7px; height:7px; border-radius:50%; }
+  .tag.soft { font-weight:500; color:var(--ink-2); }
+  .tag.alert { border-color:var(--wait); }
+  .log { overflow:auto; font-size:12.5px; }
+  #log > div { display:grid; grid-template-columns:54px 84px 1fr; gap:8px; padding:3px 0; border-bottom:1px solid #F0F1F3; }
+  .log .t { color:var(--ink-3); font-variant-numeric:tabular-nums; }
+  .log .who { color:var(--ink-2); font-weight:600; }
+
+  .bignum { font:600 34px/1 "Segoe UI Variable Display","Segoe UI",sans-serif; font-variant-numeric:tabular-nums; }
+  .alert { border:1px solid var(--line-2); border-left:3px solid var(--wait); border-radius:8px; padding:12px; margin-top:10px; }
+  .alert .title { font-weight:600; display:flex; justify-content:space-between; gap:8px; }
+  .alert dl { display:grid; grid-template-columns:86px 1fr; gap:3px 8px; margin:8px 0; font-size:12.5px; }
+  .alert dt { color:var(--ink-3); } .alert dd { margin:0; }
+  .alert .sug { font-size:13px; margin-bottom:10px; }
+  .resolved { font-size:12.5px; color:var(--ink-2); padding:6px 0 0; }
+  .muted { color:var(--ink-2); font-size:12.5px; }
+  .kv { display:flex; justify-content:space-between; font-size:12.5px; padding:3px 0; } .kv span:first-child { color:var(--ink-2); }
+  .ok { color:#0B7A2B; font-weight:600; }
+  .brief { font:600 21px/1.25 "Segoe UI Variable Display","Segoe UI",sans-serif; margin:4px 0 10px; }
+  .bars { display:grid; gap:7px; margin-top:6px; }
+  .bars .b { display:grid; grid-template-columns:132px 1fr 44px; align-items:center; gap:8px; font-size:12.5px; }
+  .bars .track { height:10px; background:#F0F1F3; border-radius:5px; overflow:hidden; }
+  .bars .fill { height:100%; border-radius:0 4px 4px 0; background:#B9BEC6; }
+  .bars .b.me .fill { background:var(--accent); }
+  .bars .b.me span:first-child { font-weight:600; }
+  ul { margin:4px 0 8px 16px; padding:0; font-size:12.5px; } li { margin:2px 0; }
+  @media (max-width: 1500px) { main { grid-template-columns:250px minmax(0,1fr) 300px; } .robot .meta { font-size:12px; } }
+  #load { position:absolute; inset:0; display:grid; place-items:center; color:var(--ink-2); font-size:13px; }
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <div class="brand"><b>MAESTRO</b><span>Warehouse twin · night shift · one supervisor</span></div>
+  <div class="hstat">
+    <span class="live" id="live"><i></i><span>LIVE</span></span>
+    <span>Sim time <b class="num" id="clock">00:00</b></span>
+    <span>MuJoCo <b>600 Hz</b> physics · <b>30 Hz</b> control · <b class="num" id="missed">0</b> missed</span>
+    <button class="ghost" id="pause">Pause</button>
+  </div>
+</header>
+<main>
+  <section class="col">
+    <div class="panel"><h2>Fleet <small>4 robots · 1 supervisor</small></h2><div id="fleet"></div></div>
+    <div class="panel"><h2>Demo steps</h2>
+      <div class="cmd"><input id="cmd" value="Maestro, check aisle four" aria-label="Command"><button class="primary" id="send">Send</button></div>
+      <div class="steps">
+        <button class="step" data-go="worker"><b>1</b><span>A person steps into aisle 04<small>AMR 01 slows, stops, resumes on its own</small></span></button>
+        <button class="step" data-go="cable"><b>2</b><span>Hanging cable at 2.6 m<small>Drone holds · one alert after 3 s</small></span></button>
+        <button class="step" data-go="hand1"><b>3</b><span>Hand near the cobot, briefly<small>Contactless stop · safe local resume</small></span></button>
+        <button class="step" data-go="hand2"><b>4</b><span>Hand stays near the cobot<small>Locked · one grouped alert</small></span></button>
+        <button class="step" data-go="lidar"><b>5</b><span>AMR 01 LiDAR fault<small>Controlled stop · recovers when data returns</small></span></button>
+      </div>
+      <div class="row-btns" style="margin-top:10px"><button class="ghost" id="reset">Reset scenario</button></div>
+    </div>
+  </section>
+
+  <section class="stage">
+    <div class="view" id="view">
+      <div id="load">Loading the MuJoCo model…</div>
+      <div class="bar" id="cams">
+        <button data-cam="overview" class="on">Overview</button><button data-cam="aisle">Aisle 04</button>
+        <button data-cam="drone">Drone</button><button data-cam="cobot">Cobot cell</button><button data-cam="top">Plan</button>
+      </div>
+      <div class="corner"><button class="ghost" id="fs">Full screen</button></div>
+      <div class="legend"><span><i style="background:#2F80ED"></i>LiDAR returns</span><span><i style="background:rgba(245,158,11,.5)"></i>Slow zone</span><span><i style="background:rgba(239,68,68,.55)"></i>Stop zone</span></div>
+    </div>
+    <div class="panel log"><h2>Event log <small id="ledger">audit chain —</small></h2><div id="log"></div></div>
+  </section>
+
+  <section class="col">
+    <div class="panel"><h2>Needs you <small id="needsub">nothing waiting</small></h2>
+      <div class="bignum num" id="nopen">0</div><div id="alerts"></div></div>
+    <div class="panel"><h2>Handled without waking you</h2>
+      <div class="bignum num" id="handled">0</div>
+      <div class="muted">Transient events the fleet resolved on its own. They go into the morning brief.</div></div>
+    <div class="panel"><h2>Audit ledger <small>EU 2023/1230</small></h2>
+      <div class="kv"><span>Entries</span><b class="num" id="aentries">0</b></div>
+      <div class="kv"><span>SHA-256 chain</span><span id="averified">—</span></div>
+      <div class="kv"><span>Head</span><span class="num" id="ahead">—</span></div></div>
+    <div class="panel"><h2>Morning brief <small>06:00</small></h2>
+      <button class="primary" id="night">Run the night shift · 100 robots</button>
+      <div id="brief"></div></div>
+  </section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '/vendor/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const post = (u, b) => fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b || {})});
+const NAMES = {rover:['AMR 01','Mobile robot · aisle 04'], drone:['Drone 02','Inventory drone · aisle 04'],
+               shuttle:['AMR 03','Tote shuttle · aisle 05'], cobot:['Cobot 04','KUKA arm · sorting station']};
+const STATE_LABEL = {WAITING_APPROVAL:'WAITING', SENSOR_FAILURE:'SENSOR FAULT'};
+
+// ------------------------------------------------------------------ renderer
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xE9ECEF);
+scene.fog = new THREE.Fog(0xE9ECEF, 90, 170);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 1.5; controls.maxDistance = 140;
+scene.add(new THREE.HemisphereLight(0xFFFFFF, 0x8C8778, 1.25));
+const sun = new THREE.DirectionalLight(0xFFF3E2, 2.4);
+sun.position.set(-8, -32, 48); sun.target.position.set(18, 2, 0); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, {left:-42, right:42, top:42, bottom:-42, near:1, far:140});
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+const fill = new THREE.DirectionalLight(0xDDE8FF, 0.5); fill.position.set(60, 30, 30); scene.add(fill);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+
+function concrete() {  // generated texture, no external asset
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#c9cccd'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 26000; i++) { const v = 180 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v + 2},.18)`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
+  g.strokeStyle = 'rgba(120,124,128,.35)'; g.lineWidth = 1.5;
+  for (let k = 0; k <= 512; k += 128) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 512); g.moveTo(0, k); g.lineTo(512, k); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+// ------------------------------------------------------------------ build the warehouse from MuJoCo's compiled model
+const LOOK = {upright:[.45,.45], beam:[.45,.35], deck:[.55,.5], steel:[.35,.7], pedestal:[.5,.4], table:[.5,.5],
+              glass:[.15,.4], belt:[.85,0], tote:[.6,0], amr:[.35,.05], amr_dark:[.5,.2], lidar:[.3,.4], forklift:[.45,.15],
+              trailer:[.5,.1], cab:[.4,.15], door:[.6,.5], wall:[.9,0], window:[.2,.1], tyre:[.9,0]};
+const geoCache = new Map(), matCache = new Map(), named = {};
+let M, bodies = {}, concreteTex;
+function geometry(g) {
+  const key = `${g.type}|${g.size}|${g.mesh}`;
+  if (geoCache.has(key)) return geoCache.get(key);
+  const [a, b, c] = g.size; let geo;
+  if (g.type === 0) geo = new THREE.PlaneGeometry(2 * (a || 100), 2 * (b || 100));
+  else if (g.type === 2) geo = new THREE.SphereGeometry(a, 24, 16);
+  else if (g.type === 3) { geo = new THREE.CapsuleGeometry(a, 2 * b, 6, 16); geo.rotateX(Math.PI / 2); }
+  else if (g.type === 4) { geo = new THREE.SphereGeometry(1, 24, 16); geo.scale(a, b, c); }
+  else if (g.type === 5) { geo = new THREE.CylinderGeometry(a, a, 2 * b, 40); geo.rotateX(Math.PI / 2); }
+  else if (g.type === 6) geo = new THREE.BoxGeometry(2 * a, 2 * b, 2 * c);
+  else {
+    const m = M.meshes[g.mesh]; geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3)); geo.setIndex(m.f); geo.computeVertexNormals();
+  }
+  geoCache.set(key, geo); return geo;
+}
+function material(g) {
+  const key = `${g.mat}|${g.rgba}`;
+  if (matCache.has(key)) return matCache.get(key);
+  const [r, gg, b, a] = g.rgba, robot = /^(cobot_|x2_)/.test(g.mat);
+  const [rough, metal] = LOOK[g.mat] || (robot ? [.35, .15] : [.78, 0]);
+  const mat = new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(r, gg, b, THREE.SRGBColorSpace), roughness:rough, metalness:metal});
+  if (g.mat === 'slab') { concreteTex ||= concrete(); mat.map = concreteTex; concreteTex.repeat.set(12, 8); mat.color.set(0xffffff); }
+  if (a < 1) { mat.transparent = true; mat.opacity = a; mat.depthWrite = false; }
+  matCache.set(key, mat); return mat;
+}
+async function build() {
+  M = await (await fetch('/api/model')).json();
+  for (const [b, x, y, z, qw, qx, qy, qz] of M.static) {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); grp.quaternion.set(qx, qy, qz, qw); scene.add(grp); bodies[b] = grp;
+  }
+  for (const g of M.geoms) {
+    const mesh = new THREE.Mesh(geometry(g), material(g));
+    mesh.position.set(...g.pos); mesh.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]);
+    const flat = g.type === 0 || g.mat === 'slab' || g.size[2] < 0.01 || g.rgba[3] < 1;
+    mesh.castShadow = !flat; mesh.receiveShadow = true;
+    if (g.name) named[g.name] = mesh;
+    bodies[g.body].add(mesh);
+  }
+  for (const n of ['zone_warn', 'zone_stop', 'rover_led', 'shuttle_led', 'drone_led']) if (named[n]) named[n].material = named[n].material.clone();
+  addOverlays();
+  $('load').remove();
+}
+
+// ------------------------------------------------------------------ overlays: LiDAR, safety zones, alert ring, tags
+let lidarPts, zoneSlow, zoneStop, ring;
+function addOverlays() {
+  const rb = bodies[M.robot_bodies.rover];
+  const zm = (c, o) => new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, depthWrite:false});
+  zoneSlow = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 1.8), zm(0xF59E0B, .16)); zoneSlow.position.set(0.4 + 2.5, 0, -0.145);
+  zoneStop = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.3), zm(0xEF4444, .20)); zoneStop.position.set(0.4 + 1.5, 0, -0.14);
+  rb.add(zoneSlow, zoneStop);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 120), 3));
+  lidarPts = new THREE.Points(lg, new THREE.PointsMaterial({color:0x2F80ED, size:0.09}));
+  lidarPts.frustumCulled = false; scene.add(lidarPts);
+  ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.035, 8, 48), new THREE.MeshBasicMaterial({color:0xF97316}));
+  ring.visible = false; scene.add(ring);
+}
+const tags = {};
+function tag(key, html, cls = '') {
+  if (!tags[key]) { const d = document.createElement('div'); view.appendChild(d); tags[key] = d; }
+  const d = tags[key]; if (d._h !== html) { d.innerHTML = html; d._h = html; } d.className = 'tag ' + cls; return d;
+}
+const v3 = new THREE.Vector3();
+function place(d, x, y, z) {
+  v3.set(x, y, z).project(camera);
+  d.style.display = v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05 ? 'flex' : 'none';
+  d.style.left = ((v3.x + 1) / 2 * view.clientWidth) + 'px'; d.style.top = ((1 - v3.y) / 2 * view.clientHeight) + 'px';
+}
+
+// ------------------------------------------------------------------ cameras
+const CAMS = {overview:[[56, -40, 36], [17, 2, 0]], aisle:[[-2.8, 0.3, 3.0], [12, 0, 0.8]], drone:[[12.8, 1.0, 3.4], [18, -1.0, 2.5]],
+              cobot:[[32.6, -3.4, 2.7], [35.6, 0.5, 1.0]], top:[[17.5, 0.01, 70], [17.5, 0, 0]]};
+let camAnim = null;
+function goCam(name) {
+  const [p, t] = CAMS[name];
+  camAnim = {p0:camera.position.clone(), t0:controls.target.clone(), p1:new THREE.Vector3(...p), t1:new THREE.Vector3(...t), s:performance.now()};
+  document.querySelectorAll('#cams button').forEach(b => b.classList.toggle('on', b.dataset.cam === name));
+}
+camera.position.set(...CAMS.overview[0]); controls.target.set(...CAMS.overview[1]);
+document.querySelectorAll('#cams button').forEach(b => b.onclick = () => goCam(b.dataset.cam));
+$('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : view.requestFullscreen();
+
+// ------------------------------------------------------------------ live state
+let S = null, lastPanel = 0;
+async function poll() {
+  try { S = await (await fetch('/api/state')).json(); applyPoses(); } catch (e) {}
+  setTimeout(poll, 33);
+}
+function applyPoses() {
+  if (!M) return;
+  for (const [b, x, y, z, qw, qx, qy, qz] of S.poses) { const g = bodies[b]; g.position.set(x, y, z); g.quaternion.set(qx, qy, qz, qw); }
+  const pos = lidarPts.geometry.attributes.position, n = Math.min(S.lidar.length, 120);
+  for (let i = 0; i < n; i++) pos.setXYZ(i, S.lidar[i][0], S.lidar[i][1], 0.33);
+  pos.needsUpdate = true; lidarPts.geometry.setDrawRange(0, n);
+  const R = Object.fromEntries(S.robots.map(r => [r.key, r]));
+  for (const k of ['rover', 'shuttle', 'drone']) { const m = named[k + '_led']; if (m) { m.material.color.set(R[k].color); m.material.emissive.set(R[k].color); } }
+  const rs = R.rover.state;
+  zoneSlow.material.opacity = rs === 'SLOW' ? .34 : .14; zoneStop.material.opacity = rs === 'STOP' ? .45 : .16;
+  const cs = R.cobot.state, pulse = .5 + .5 * Math.sin(performance.now() / 160);
+  if (named.zone_stop) named.zone_stop.material.opacity = cs === 'STOP' || cs === 'WAITING_APPROVAL' ? .35 + .35 * pulse : .22;
+  if (named.zone_warn) named.zone_warn.material.opacity = cs === 'SLOW' ? .5 : .22;
+  const dr = R.drone; ring.visible = dr.state === 'WAITING_APPROVAL' || dr.state === 'HOLD';
+  ring.position.set(dr.position[0], dr.position[1], dr.position[2]); ring.scale.setScalar(1 + .15 * pulse);
+}
+const chip = (state, color) => `<span class="chip"><i style="background:${color}"></i>${STATE_LABEL[state] || state}</span>`;
+
+function drawTags() {
+  if (!S || !M) return;
+  for (const r of S.robots) {
+    const [n] = NAMES[r.key], [x, y, z] = r.position, h = r.key === 'cobot' ? 1.75 : r.key === 'drone' ? 0.55 : 0.85;
+    place(tag(r.key, `<i style="background:${r.color}"></i>${n} · ${STATE_LABEL[r.state] || r.state}`, r.state === 'WAITING_APPROVAL' ? 'alert' : ''), x, y, z + h);
+  }
+  place(tag('worker', 'Person', 'soft'), S.worker[0], S.worker[1], 2.05);
+  place(tag('cable', 'Hanging cable · 2.6 m', 'soft'), 18, 1.4, 3.15);
+}
+
+function drawPanels() {
+  $('fleet').innerHTML = S.robots.map(r => {
+    const [n, sub] = NAMES[r.key];
+    const extra = r.key === 'cobot' ? `${S.picks} picks · hand ${r.obstacle_distance ?? '—'} m` :
+                  r.key === 'drone' ? `${Math.abs(r.speed).toFixed(2)} m/s · obstacle ${r.obstacle_distance ?? '—'} m` :
+                  `${Math.abs(r.speed).toFixed(2)} m/s · LiDAR ${r.sensor_status}`;
+    return `<div class="robot" data-k="${r.key}"><span class="name">${n}</span>${chip(r.state, r.color)}<span class="meta">${sub} · ${extra}</span></div>`;
+  }).join('');
+  document.querySelectorAll('.robot').forEach(el => el.onclick = () => goCam({rover:'aisle', drone:'drone', shuttle:'overview', cobot:'cobot'}[el.dataset.k]));
+  const open = S.alerts.filter(a => a.status === 'open'), done = S.alerts.filter(a => a.status !== 'open');
+  $('nopen').textContent = open.length;
+  $('needsub').textContent = open.length ? 'decision required' : 'nothing waiting';
+  const ah = open.map(a => `
+    <div class="alert"><div class="title"><span>${a.title}</span><span class="muted num">t ${a.t.toFixed(1)} s</span></div>
+      <dl><dt>Where</dt><dd>${a.location}</dd><dt>Cause</dt><dd>${a.obstacle}</dd><dt>Status</dt><dd>${a.status_text}</dd></dl>
+      <div class="sug">${a.suggestion}</div>
+      <div class="row-btns"><button class="primary" data-a="${a.id}" data-ok="1">${a.approve}</button><button class="ghost" data-a="${a.id}" data-ok="0">${a.decline}</button></div>
+    </div>`).join('') + (done.length ? `<div class="resolved">${done.map(a => `${a.title} · ${a.status}`).join('<br>')}</div>` : '')
+    + (S.result ? `<div class="resolved">AMR 01 report: ${S.result.floor_obstacles_within_2m} floor obstacles in the lane · cable ${S.result.overhead_cable}</div>` : '');
+  if (ah !== $('alerts')._h) {
+    $('alerts').innerHTML = ah; $('alerts')._h = ah;
+    document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => post('/api/decision', {alert_id:+b.dataset.a, approve:b.dataset.ok === '1'}));
+  }
+  $('handled').textContent = S.handled;
+  $('aentries').textContent = S.audit.entries; $('ahead').textContent = S.audit.head + '…';
+  $('averified').innerHTML = S.audit.verified ? '<span class="ok">verified</span>' : '<span style="color:#B42318;font-weight:600">broken</span>';
+  $('ledger').textContent = `${S.audit.entries} entries · SHA-256 chain ${S.audit.verified ? 'verified' : 'broken'}`;
+  const html = S.events.slice().reverse().map(e => `<div><span class="t">${e.t.toFixed(1)}</span><span class="who">${e.robot}</span><span>${e.msg}</span></div>`).join('');
+  if (html !== $('log')._h) { $('log').innerHTML = html; $('log')._h = html; }
+  const t = S.simulation_time; $('clock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  $('missed').textContent = S.perf.missed_deadlines;
+  $('live').classList.toggle('paused', S.paused); $('live').lastChild.textContent = S.paused ? 'PAUSED' : 'LIVE';
+  $('pause').textContent = S.paused ? 'Resume' : 'Pause';
+}
+
+// ------------------------------------------------------------------ controls
+$('send').onclick = () => post('/api/command', {text:$('cmd').value});
+$('cmd').onkeydown = e => { if (e.key === 'Enter') $('send').onclick(); };
+$('pause').onclick = () => post('/api/pause');
+$('reset').onclick = () => { post('/api/reset'); $('brief').innerHTML = ''; goCam('overview'); };
+const STEPS = {worker:() => { post('/api/worker'); goCam('aisle'); }, cable:() => goCam('drone'),
+               hand1:() => { post('/api/hand', {hold:1.0}); goCam('cobot'); }, hand2:() => { post('/api/hand', {hold:7.0}); goCam('cobot'); },
+               lidar:() => { post('/api/fail_lidar'); goCam('aisle'); }};
+document.querySelectorAll('.step').forEach(b => b.onclick = () => STEPS[b.dataset.go]());
+$('night').onclick = async () => {
+  $('brief').innerHTML = '<div class="muted" style="margin-top:10px">Simulating 200 nights…</div>';
+  const n = await (await fetch('/api/night')).json(), i = n.interruptions_per_shift, t = n.tonight, max = i.naive_every_sighting;
+  const bar = (lab, v, me) => `<div class="b ${me ? 'me' : ''}"><span>${lab}</span><div class="track"><div class="fill" style="width:${Math.max(1.5, 100 * v / max)}%"></div></div><b class="num">${v}</b></div>`;
+  $('brief').innerHTML = `
+    <div class="brief num" style="margin-top:12px">${t.brief}</div>
+    ${t.needs_you_items.length ? `<b style="font-size:13px">Needs you</b><ul>${t.needs_you_items.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    <b style="font-size:13px">Handled on their own</b> <span class="muted">· ${t.people_yielded_to} people yielded to</span>
+    <ul>${t.handled_items.map(x => `<li>${x}</li>`).join('') || '<li>none</li>'}</ul>
+    <b style="font-size:13px">Changed since yesterday</b><ul>${t.changed_since_yesterday.map(x => `<li>${x}</li>`).join('')}</ul>
+    <h2 style="margin-top:12px">Interruptions per shift <small>${n.nights} nights · seed ${n.seed}</small></h2>
+    <div class="bars">${bar('Wake on every sighting', i.naive_every_sighting)}${bar('Hazards, no grouping', i.naive_hazards_no_grouping)}${bar('MAESTRO', i.maestro, true)}</div>
+    <div class="muted" style="margin-top:8px">−${n.reduction_vs_naive_pct}% interruptions · ${n.hazards.alerted} of ${n.hazards.real} real hazards alerted · ${n.hazards.missed_never_sensed} missed</div>`;
+};
+
+// ------------------------------------------------------------------ frame loop
+function frame(now) {
+  if (camAnim) {
+    const k = Math.min((now - camAnim.s) / 1100, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+    if (k >= 1) camAnim = null;
+  }
+  controls.update();
+  if (S && M && now - lastPanel > 200) { drawPanels(); lastPanel = now; }
+  drawTags();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+resize();
+build().then(() => { poll(); requestAnimationFrame(frame); });
+</script>
+</body>
+</html>
